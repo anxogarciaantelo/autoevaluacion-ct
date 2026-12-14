@@ -252,48 +252,67 @@ def _section_gestion_miembros(
 
         # Estilos acotados exclusivamente a la matriz toggle
         st.markdown(
-            """
+            f"""
             <style>
-              .st-key-assign_header_bar {
+              .sdc-assign-grid-head {{
+                display: grid;
+                grid-template-columns: 2.2fr repeat({len(areas)}, 1fr) 1.2fr;
+                gap: 0.5rem;
                 background: #0B2239;
                 color: #FFFFFF;
-                border-radius: 12px 12px 0 0;
-                padding: 10px 12px;
-                border-bottom: 2px solid #2DA9E1;
-                margin-bottom: 0;
-              }
-              .st-key-assign_matrix_body {
+                min-height: 46px;
+                padding: 0.75rem 0.6rem;
+                align-items: center;
+                line-height: 1.25;
+                border-radius: 10px 10px 0 0;
+                border-bottom: 3px solid #2DA9E1;
+                box-sizing: border-box;
+                overflow: visible;
+                font-size: 0.75rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+              }}
+              .sdc-assign-grid-head > div {{
+                text-align: center;
+                white-space: nowrap;
+              }}
+              .sdc-assign-grid-head > div:first-child {{
+                text-align: left;
+                padding-left: 4px;
+              }}
+              .st-key-assign_matrix_body {{
                 background: #FFFFFF;
                 border: 1px solid #E2E8F0;
                 border-top: none;
                 border-radius: 0 0 12px 12px;
-                padding: 8px 12px;
+                padding: 8px 0.6rem;
                 box-shadow: 0 1px 3px rgba(11,34,57,0.06), 0 4px 12px rgba(11,34,57,0.03);
-              }
-              [class*="st-key-assign_cell_"] .stButton > button {
+              }}
+              [class*="st-key-assign_cell_"] .stButton > button {{
                 height: 34px !important;
                 min-height: 34px !important;
                 padding: 0 2px !important;
                 border-radius: 8px !important;
-              }
-              [class*="st-key-assign_cell_"] .stButton > button[kind="primary"] {
+              }}
+              [class*="st-key-assign_cell_"] .stButton > button[kind="primary"] {{
                 background-color: #2DA9E1 !important;
                 border: 1px solid #2DA9E1 !important;
                 color: #FFFFFF !important;
-              }
-              [class*="st-key-assign_cell_"] .stButton > button[kind="primary"]:hover {
+              }}
+              [class*="st-key-assign_cell_"] .stButton > button[kind="primary"]:hover {{
                 background-color: #1C8EC4 !important;
-              }
-              [class*="st-key-assign_cell_"] .stButton > button[kind="secondary"] {
+              }}
+              [class*="st-key-assign_cell_"] .stButton > button[kind="secondary"] {{
                 background-color: #F1F5F9 !important;
                 border: 1px solid #E2E8F0 !important;
                 color: #94A3B8 !important;
-              }
-              [class*="st-key-assign_cell_"] .stButton > button[kind="secondary"]:hover {
+              }}
+              [class*="st-key-assign_cell_"] .stButton > button[kind="secondary"]:hover {{
                 background-color: #E2E8F0 !important;
                 color: #475569 !important;
-              }
-              [class*="st-key-assign_act_"] .stButton > button {
+              }}
+              [class*="st-key-assign_act_"] .stButton > button {{
                 height: 34px !important;
                 min-height: 34px !important;
                 padding: 0 6px !important;
@@ -302,40 +321,27 @@ def _section_gestion_miembros(
                 background-color: #FFFFFF !important;
                 border: 1px solid #CBD5E1 !important;
                 color: #0B2239 !important;
-              }
-              [class*="st-key-assign_act_"] .stButton > button:hover {
+              }}
+              [class*="st-key-assign_act_"] .stButton > button:hover {{
                 background-color: #EBF7FD !important;
                 border-color: #2DA9E1 !important;
-              }
+              }}
             </style>
             """,
             unsafe_allow_html=True,
         )
 
-        col_ratios = [2.2] + [1.0] * len(areas) + [1.25]
-
-        with st.container(key="assign_header_bar"):
-            h_cols = st.columns(col_ratios, gap="small", vertical_alignment="center")
-            with h_cols[0]:
-                st.markdown(
-                    "<div style='font-size:0.75rem;font-weight:700;text-transform:uppercase;"
-                    "letter-spacing:0.04em;color:#FFFFFF;'>Miembro</div>",
-                    unsafe_allow_html=True,
-                )
-            for idx, area in enumerate(areas, start=1):
-                with h_cols[idx]:
-                    st.markdown(
-                        f"<div style='font-size:0.75rem;font-weight:700;text-transform:uppercase;"
-                        f"letter-spacing:0.04em;color:#FFFFFF;text-align:center;' "
-                        f"title='{html.escape(area['nombre'], quote=True)}'>{html.escape(area['id'])}</div>",
-                        unsafe_allow_html=True,
-                    )
-            with h_cols[-1]:
-                st.markdown(
-                    "<div style='font-size:0.75rem;font-weight:700;text-transform:uppercase;"
-                    "letter-spacing:0.04em;color:#FFFFFF;text-align:center;'>Acción</div>",
-                    unsafe_allow_html=True,
-                )
+        col_ratios = [2.2] + [1.0] * len(areas) + [1.2]
+        header_cells_html = ["<div>Miembro</div>"]
+        for area in areas:
+            header_cells_html.append(
+                f"<div title='{html.escape(area['nombre'], quote=True)}'>{html.escape(area['id'])}</div>"
+            )
+        header_cells_html.append("<div>Acción</div>")
+        st.markdown(
+            f"<div class='sdc-assign-grid-head'>{''.join(header_cells_html)}</div>",
+            unsafe_allow_html=True,
+        )
 
         with st.container(key="assign_matrix_body"):
             for m_idx, m in enumerate(miembros):

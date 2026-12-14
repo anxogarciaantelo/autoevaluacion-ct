@@ -319,6 +319,25 @@ def inject_global_styles() -> None:
             background-color: #2DA9E1 !important;
           }}
 
+          /* Alineación estricta a la izquierda en TODOS los botones del sidebar */
+          section[data-testid="stSidebar"] button[data-testid^="stBaseButton"] {{
+            justify-content: flex-start !important;
+            text-align: left !important;
+            padding: 0.55rem 0.9rem !important;
+          }}
+          section[data-testid="stSidebar"] button[data-testid^="stBaseButton"] > div {{
+            width: 100% !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            gap: 0.55rem !important;
+            text-align: left !important;
+          }}
+          section[data-testid="stSidebar"] button[data-testid^="stBaseButton"] p {{
+            text-align: left !important;
+            margin: 0 !important;
+          }}
+
           /* Botones de navegación en sidebar (.st-key-sidebar_nav) */
           .st-key-sidebar_nav {{
             gap: 0.28rem !important;
@@ -327,7 +346,7 @@ def inject_global_styles() -> None:
             justify-content: flex-start !important;
             text-align: left !important;
             border-radius: 10px !important;
-            padding: 0.52rem 0.72rem !important;
+            padding: 0.55rem 0.9rem !important;
             font-size: 0.86rem !important;
             min-height: 2.35rem !important;
             box-shadow: none !important;

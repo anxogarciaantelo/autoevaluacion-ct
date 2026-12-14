@@ -561,6 +561,57 @@ def delete_member(nombre: str) -> None:
         _raise_db_error("No se pudo eliminar el miembro seleccionado.", exc)
 
 
+def change_member_pin(miembro: str, current_pin: str, new_pin: str) -> None:
+    """Permite a un miembro del CT cambiar su PIN validando el actual y unicidad estricta."""
+    clean_current = (current_pin or "").strip()
+    clean_new = (new_pin or "").strip()
+
+    if not clean_current:
+        raise DatabaseError("Introduce tu PIN actual.")
+    if len(clean_new) < 4:
+        raise DatabaseError("El nuevo PIN debe tener al menos 4 caracteres.")
+    if any(ch.isspace() for ch in clean_new):
+        raise DatabaseError("El nuevo PIN no puede contener espacios.")
+    if clean_new == clean_current:
+        raise DatabaseError("El nuevo PIN debe ser distinto al PIN actual.")
+
+    admin_pin = get_admin_pin()
+    if clean_new.lower() in {admin_pin.lower(), "admin"} or clean_new == admin_pin:
+        raise DatabaseError("Ese PIN ya está en uso. Elige otro diferente.")
+
+    client = get_supabase_client()
+    try:
+        me_res = (
+            client.table("eval_miembros")
+            .select("pin")
+            .eq("nombre", miembro)
+            .limit(1)
+            .execute()
+        )
+        me_rows = me_res.data or []
+        if not me_rows or str(me_rows[0].get("pin") or "").strip() != clean_current:
+            raise DatabaseError("El PIN actual introducido no es correcto.")
+
+        dup_res = (
+            client.table("eval_miembros")
+            .select("nombre")
+            .eq("pin", clean_new)
+            .limit(1)
+            .execute()
+        )
+        if dup_res.data:
+            raise DatabaseError("Ese PIN ya está en uso. Elige otro diferente.")
+
+        client.table("eval_miembros").update({"pin": clean_new}).eq("nombre", miembro).execute()
+    except DatabaseError:
+        raise
+    except Exception as exc:
+        raw = str(exc).lower()
+        if "23505" in raw or "duplicate key" in raw or "unique" in raw:
+            raise DatabaseError("Ese PIN ya está en uso. Elige otro diferente.") from exc
+        _raise_db_error("No se pudo actualizar tu PIN en este momento.", exc)
+
+
 # --- Gestión de Áreas, Preguntas e Indicadores KPI ---
 
 def create_area(area_id: str, nombre: str, orden: int) -> None:

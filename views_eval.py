@@ -10,7 +10,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from data_loader import get_area_status, normalize_areas_asignadas
-from db import DatabaseError, fetch_member_data, save_area_evaluation
+from db import DatabaseError, change_member_pin, fetch_member_data, save_area_evaluation
 from ui_styles import (
     escudo_img_html,
     material_icon,
@@ -103,6 +103,56 @@ def _scroll_to_top_if_needed() -> None:
             """,
             height=0,
         )
+
+
+@st.dialog("Cambiar mi PIN personal")
+def _open_change_pin_dialog(miembro: str) -> None:
+    """Modal para que el miembro actualice su PIN personal sin salir del área actual."""
+    st.caption("El nuevo PIN debe tener al menos 4 caracteres, sin espacios, y ser único.")
+    with st.form("ct_change_pin_form", border=False, clear_on_submit=False):
+        cur_pin = st.text_input("PIN actual", type="password", autocomplete="current-password")
+        new_pin = st.text_input("Nuevo PIN", type="password", autocomplete="new-password")
+        confirm_pin = st.text_input("Confirmar nuevo PIN", type="password", autocomplete="new-password")
+        submitted = st.form_submit_button(
+            "Guardar nuevo PIN",
+            icon=":material/key:",
+            type="primary",
+            width="stretch",
+        )
+
+    if submitted:
+        clean_cur = (cur_pin or "").strip()
+        clean_new = (new_pin or "").strip()
+        clean_conf = (confirm_pin or "").strip()
+
+        if not clean_cur or not clean_new or not clean_conf:
+            st.error("Completa los tres campos para actualizar tu PIN.")
+            return
+        if len(clean_new) < 4:
+            st.error("El nuevo PIN debe tener al menos 4 caracteres.")
+            return
+        if any(ch.isspace() for ch in clean_new):
+            st.error("El nuevo PIN no puede contener espacios.")
+            return
+        if clean_new != clean_conf:
+            st.error("La confirmación del nuevo PIN no coincide.")
+            return
+        if clean_new == clean_cur:
+            st.error("El nuevo PIN debe ser distinto al PIN actual.")
+            return
+
+        try:
+            change_member_pin(miembro=miembro, current_pin=clean_cur, new_pin=clean_new)
+        except DatabaseError as exc:
+            st.error(str(exc))
+            return
+
+        auth_user = st.session_state.get("auth_user")
+        if isinstance(auth_user, dict) and "pin" in auth_user:
+            auth_user["pin"] = clean_new
+
+        st.session_state["eval_flash_success"] = "Tu PIN se ha actualizado correctamente."
+        st.rerun()
 
 
 def render_member_evaluation(
@@ -222,6 +272,8 @@ def render_member_evaluation(
 
         st.divider()
         with st.container(key="sidebar_footer"):
+            if st.button("Cambiar mi PIN", icon=":material/key:", width="stretch", key="eval_change_pin_btn"):
+                _open_change_pin_dialog(miembro)
             if st.button("Cerrar sesión", icon=":material/logout:", width="stretch", key="eval_logout_btn"):
                 on_logout()
 
