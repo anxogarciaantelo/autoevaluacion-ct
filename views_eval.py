@@ -6,21 +6,29 @@ import html
 from typing import Any
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from data_loader import get_area_status, normalize_areas_asignadas
 from db import DatabaseError, fetch_member_data, save_area_evaluation
-from ui_styles import escudo_img_html, render_institutional_header
+from ui_styles import escudo_img_html, material_icon, render_institutional_banner
 
 
-def _ensure_member_data(miembro: str, force: bool = False) -> tuple[dict, dict] | None:
-    if force or "member_respuestas" not in st.session_state or "member_resumenes" not in st.session_state:
+def _ensure_member_data(miembro: str, ciclo: str, force: bool = False) -> tuple[dict, dict] | None:
+    loaded_ciclo = st.session_state.get("member_data_ciclo")
+    if (
+        force
+        or loaded_ciclo != ciclo
+        or "member_respuestas" not in st.session_state
+        or "member_resumenes" not in st.session_state
+    ):
         try:
-            resp_idx, res_idx = fetch_member_data(miembro)
+            resp_idx, res_idx = fetch_member_data(miembro, ciclo)
         except DatabaseError as exc:
             st.error(str(exc))
             return None
         st.session_state["member_respuestas"] = resp_idx
         st.session_state["member_resumenes"] = res_idx
+        st.session_state["member_data_ciclo"] = ciclo
     return st.session_state["member_respuestas"], st.session_state["member_resumenes"]
 
 
@@ -37,13 +45,15 @@ def _area_respuestas_map(
 
 def _preload_area_widgets(
     miembro: str,
+    ciclo: str,
     area: dict[str, Any],
     respuestas_idx: dict[tuple[str, str], dict[str, Any]],
     resumen_idx: dict[str, dict[str, Any]],
 ) -> None:
     loaded_areas: set[str] = st.session_state.setdefault("loaded_areas", set())
     area_id = area["id"]
-    if area_id in loaded_areas:
+    cache_tag = f"{ciclo}::{area_id}"
+    if cache_tag in loaded_areas:
         return
 
     for item in area["items"]:
@@ -53,39 +63,54 @@ def _preload_area_widgets(
         nota_clean = int(nota_val) if nota_val in (1, 2, 3, 4) else None
         motivo_clean = str(saved.get("motivo") or "")
 
-        nota_key = f"nota_{miembro}_{area_id}_{item_id}"
-        motivo_key = f"motivo_{miembro}_{area_id}_{item_id}"
+        nota_key = f"nota_{miembro}_{ciclo}_{area_id}_{item_id}"
+        motivo_key = f"motivo_{miembro}_{ciclo}_{area_id}_{item_id}"
         if nota_key not in st.session_state:
             st.session_state[nota_key] = nota_clean
         if motivo_key not in st.session_state:
             st.session_state[motivo_key] = motivo_clean
 
     resumen_saved = resumen_idx.get(area_id, {})
-    deb_key = f"deb_{miembro}_{area_id}"
-    fort_key = f"fort_{miembro}_{area_id}"
+    deb_key = f"deb_{miembro}_{ciclo}_{area_id}"
+    fort_key = f"fort_{miembro}_{ciclo}_{area_id}"
     if deb_key not in st.session_state:
         st.session_state[deb_key] = str(resumen_saved.get("debilidades") or "")
     if fort_key not in st.session_state:
         st.session_state[fort_key] = str(resumen_saved.get("fortalezas") or "")
 
-    loaded_areas.add(area_id)
+    loaded_areas.add(cache_tag)
+
+
+def _scroll_to_top_if_needed() -> None:
+    if st.session_state.pop("eval_scroll_top", False):
+        components.html(
+            """
+            <script>
+              window.parent.scrollTo({top: 0, behavior: 'smooth'});
+              const mainEl = window.parent.document.querySelector('section.main');
+              if (mainEl) { mainEl.scrollTo({top: 0, behavior: 'smooth'}); }
+            </script>
+            """,
+            height=0,
+        )
 
 
 def render_member_evaluation(
     user: dict[str, Any],
     cuestionario: dict[str, Any],
     config: dict[str, str],
+    ciclo: str,
     on_logout: Any,
 ) -> None:
-    """Renderiza exclusivamente la vista de autoevaluación para el miembro."""
+    """Renderiza exclusivamente la Vista de Evaluación del Cuerpo Técnico."""
     miembro = user["nombre"]
-    titulo_eval = config.get("titulo_evaluacion", "Autoevaluación del Cuerpo Técnico")
+    titulo_eval = config.get("titulo_evaluacion", "Evaluación Cuerpo Técnico")
     evaluacion_abierta = str(config.get("evaluacion_abierta", "true")).strip().lower() != "false"
 
-    member_data = _ensure_member_data(miembro)
+    member_data = _ensure_member_data(miembro, ciclo)
     if member_data is None:
         with st.sidebar:
-            if st.button("Cerrar sesión", use_container_width=True, key="eval_logout_err"):
+            if st.button("Cerrar sesión", icon=":material/logout:", use_container_width=True, key="eval_logout_err"):
                 on_logout()
         return
     respuestas_idx, resumen_idx = member_data
@@ -103,20 +128,27 @@ def render_member_evaluation(
             resumen_idx.get(aid),
         )
 
-    completed_count = sum(1 for st_val in area_statuses.values() if st_val == "completada")
+    completed_count = sum(1 for s in area_statuses.values() if s == "completada")
     total_count = len(assigned_areas)
 
-    status_icon = {
-        "completada": "✅",
-        "borrador": "🟡",
-        "pendiente": "⚪",
+    nav_key = f"eval_nav_area_{miembro}"
+    pending_area = st.session_state.pop("pending_eval_area", None)
+    if pending_area and pending_area in assigned_ids:
+        st.session_state[nav_key] = pending_area
+    elif assigned_ids and st.session_state.get(nav_key) not in assigned_ids:
+        st.session_state[nav_key] = assigned_ids[0]
+
+    prefix_label = {
+        "completada": "[Completada]",
+        "borrador": "[Borrador]",
+        "pendiente": "[Pendiente]",
     }
 
     with st.sidebar:
         st.markdown(
             f"""
             <div class="sdc-sidebar-brand">
-              {escudo_img_html(38)}
+              {escudo_img_html(40)}
               <div>
                 <div class="sdc-sidebar-name">{html.escape(miembro)}</div>
                 <div class="sdc-sidebar-role">Cuerpo Técnico · SD Compostela</div>
@@ -126,211 +158,375 @@ def render_member_evaluation(
             unsafe_allow_html=True,
         )
 
+        st.markdown(
+            f"<div style='font-size:0.8rem;color:#64748B;margin-bottom:8px;display:flex;align-items:center;gap:6px;'>"
+            f"{material_icon('event_repeat', 16, '#2DA9E1')} "
+            f"<span><strong>Ciclo:</strong> {html.escape(ciclo)}</span></div>",
+            unsafe_allow_html=True,
+        )
+
         if total_count > 0:
             st.markdown(f"**Progreso:** {completed_count} de {total_count} áreas completadas")
             st.progress(completed_count / total_count)
-            st.caption("✅ Completada · 🟡 Borrador · ⚪ Pendiente")
+            st.markdown(
+                f"""
+                <div style="font-size:0.76rem;color:#64748B;margin:6px 0 10px 0;display:flex;flex-direction:column;gap:4px;">
+                  <span style="display:flex;align-items:center;gap:6px;">
+                    {material_icon("check_circle", 15, "#059669")} Completada
+                  </span>
+                  <span style="display:flex;align-items:center;gap:6px;">
+                    {material_icon("pending", 15, "#D97706")} Borrador guardado
+                  </span>
+                  <span style="display:flex;align-items:center;gap:6px;">
+                    {material_icon("radio_button_unchecked", 15, "#94A3B8")} Pendiente
+                  </span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
             selected_area_id = st.radio(
                 "Tus áreas asignadas",
                 options=assigned_ids,
                 format_func=lambda aid: (
-                    f"{status_icon[area_statuses[aid]]} {aid} · {cuestionario['areas_by_id'][aid]['nombre']}"
+                    f"{aid} · {cuestionario['areas_by_id'][aid]['nombre']} {prefix_label[area_statuses[aid]]}"
                 ),
-                key=f"eval_nav_area_{miembro}",
+                key=nav_key,
             )
         else:
             selected_area_id = None
 
         st.divider()
-        if st.button("Cerrar sesión", use_container_width=True, key="eval_logout_btn"):
+        if st.button("Cerrar sesión", icon=":material/logout:", use_container_width=True, key="eval_logout_btn"):
             on_logout()
 
-    render_institutional_header(
+    _scroll_to_top_if_needed()
+
+    if not assigned_areas or selected_area_id is None:
+        render_institutional_banner(
+            title="SD COMPOSTELA · EVALUACIÓN DEL CUERPO TÉCNICO",
+            subtitle=f"{titulo_eval} · {miembro}",
+            ciclo=ciclo,
+        )
+        st.info("No tienes áreas asignadas en este periodo.")
+        return
+
+    cur_status = area_statuses[selected_area_id]
+    status_badge_map = {
+        "completada": (
+            f'<span class="sdc-pill sdc-pill-green">'
+            f'{material_icon("check_circle", 16, "#059669")} Área completada</span>'
+        ),
+        "borrador": (
+            f'<span class="sdc-pill sdc-pill-amber">'
+            f'{material_icon("pending", 16, "#D97706")} Borrador</span>'
+        ),
+        "pendiente": (
+            f'<span class="sdc-pill sdc-pill-slate">'
+            f'{material_icon("radio_button_unchecked", 16, "#64748B")} Pendiente</span>'
+        ),
+    }
+    badge_html = status_badge_map[cur_status]
+    if not evaluacion_abierta:
+        badge_html += (
+            f'<span class="sdc-pill sdc-pill-red">'
+            f'{material_icon("lock", 15, "#FFFFFF")} Plazo cerrado</span>'
+        )
+
+    render_institutional_banner(
+        title="SD COMPOSTELA · EVALUACIÓN DEL CUERPO TÉCNICO",
         subtitle=f"{titulo_eval} · Evaluador: {miembro}",
-        badge_text="Plazo cerrado" if not evaluacion_abierta else "",
+        ciclo=ciclo,
+        badge_html=badge_html,
     )
 
     if not evaluacion_abierta:
         st.markdown(
-            """
-            <div class="sdc-closed-banner">
-              <strong>El plazo de evaluación está cerrado.</strong>
-              Puedes consultar tus respuestas guardadas en modo de solo lectura, pero no realizar modificaciones.
+            f"""
+            <div class="sdc-readonly-banner">
+              {material_icon("lock_clock", 22, "#E01E26")}
+              <div>
+                <strong>Plazo de evaluación cerrado.</strong>
+                Puedes revisar tus respuestas enviadas en modo de solo lectura.
+              </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    if not assigned_areas or selected_area_id is None:
-        st.info("No tienes áreas asignadas para evaluar en este momento.")
-        return
-
     flash_msg = st.session_state.pop("eval_flash_success", None)
     if flash_msg:
-        st.success(flash_msg)
+        st.success(flash_msg, icon=":material/check_circle:")
 
     area = cuestionario["areas_by_id"][selected_area_id]
-    _preload_area_widgets(miembro, area, respuestas_idx, resumen_idx)
+    _preload_area_widgets(miembro, ciclo, area, respuestas_idx, resumen_idx)
 
-    cur_status = area_statuses[selected_area_id]
-    status_label = {
-        "completada": "✅ Completada",
-        "borrador": "🟡 Borrador guardado",
-        "pendiente": "⚪ Pendiente",
-    }[cur_status]
-
-    st.markdown(f"### {area['id']} · {area['nombre']}  \n<span style='color:#475569;font-size:0.9rem;'>Estado actual: <strong>{status_label}</strong></span>", unsafe_allow_html=True)
+    cur_idx = assigned_ids.index(selected_area_id)
+    st.markdown(f"### {area['id']} · {area['nombre']}")
     st.markdown(
-        """
-        <div class="sdc-scale-bar">
-          <strong>Escala de valoración:</strong>
-          &nbsp;1 = Deficiente &nbsp;·&nbsp; 2 = Mejorable &nbsp;·&nbsp; 3 = Correcto &nbsp;·&nbsp; 4 = Excelente.
-          &nbsp;<em>Las notas inferiores a 4 requieren indicar el motivo.</em>
+        f"""
+        <div class="sdc-scale-strip">
+          <div>
+            <strong>Escala de valoración:</strong>
+            &nbsp;<strong>1</strong> Deficiente &nbsp;·&nbsp;
+            <strong>2</strong> Mejorable &nbsp;·&nbsp;
+            <strong>3</strong> Correcto &nbsp;·&nbsp;
+            <strong>4</strong> Excelente
+          </div>
+          <div style="color:#64748B;font-size:0.82rem;">
+            Área {cur_idx + 1} de {total_count} · Notas inferiores a 4 requieren motivo
+          </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
     if not area["items"]:
-        st.info("Esta área aún no tiene preguntas registradas.")
+        st.info("Esta área aún no tiene afirmaciones configuradas.")
         return
 
-    escala_corta: dict[int, str] = cuestionario["escala_corta"]
+    escala: dict[int, str] = cuestionario["escala"]
     scale_options = [1, 2, 3, 4]
 
-    for idx, item in enumerate(area["items"], start=1):
-        item_id = item["id"]
-        nota_key = f"nota_{miembro}_{selected_area_id}_{item_id}"
-        motivo_key = f"motivo_{miembro}_{selected_area_id}_{item_id}"
+    # Grid de 2 columnas en escritorio (apilado automático en móvil)
+    items_list = area["items"]
+    for row_start in range(0, len(items_list), 2):
+        row_items = items_list[row_start : row_start + 2]
+        cols = st.columns(2, gap="medium")
+        for col_idx, item in enumerate(row_items):
+            q_num = row_start + col_idx + 1
+            item_id = item["id"]
+            nota_key = f"nota_{miembro}_{ciclo}_{selected_area_id}_{item_id}"
+            motivo_key = f"motivo_{miembro}_{ciclo}_{selected_area_id}_{item_id}"
 
-        with st.container(border=True):
-            col_txt, col_ctrl = st.columns([1.38, 1], vertical_alignment="center")
-            with col_txt:
-                st.markdown(
-                    f"<div class='sdc-item-code'>{idx}. {html.escape(item_id)}</div>"
-                    f"<div class='sdc-item-text'>{html.escape(item['texto'])}</div>",
-                    unsafe_allow_html=True,
-                )
-            with col_ctrl:
-                nota_selected = st.segmented_control(
-                    "Nota",
-                    options=scale_options,
-                    format_func=lambda v: f"{v} {escala_corta[v]}",
-                    selection_mode="single",
-                    key=nota_key,
-                    label_visibility="collapsed",
-                    disabled=not evaluacion_abierta,
-                )
+            with cols[col_idx]:
+                with st.container(border=True):
+                    st.markdown(
+                        f"<div class='sdc-q-num'>{q_num:02d} · {html.escape(item_id)}</div>"
+                        f"<div class='sdc-q-text'>{html.escape(item['texto'])}</div>",
+                        unsafe_allow_html=True,
+                    )
 
-            if nota_selected in (1, 2, 3):
-                st.markdown(
-                    "<div class='sdc-motivo-flag'>Motivo obligatorio (nota &lt; 4)</div>",
-                    unsafe_allow_html=True,
-                )
-                st.text_area(
-                    "Motivo obligatorio (nota < 4)",
-                    key=motivo_key,
-                    height=84,
-                    label_visibility="collapsed",
-                    placeholder="Describe brevemente el motivo de esta valoración...",
-                    disabled=not evaluacion_abierta,
-                )
+                    nota_selected = st.segmented_control(
+                        "Valoración",
+                        options=scale_options,
+                        format_func=lambda v: f"{v} · {escala[v]}",
+                        selection_mode="single",
+                        key=nota_key,
+                        label_visibility="collapsed",
+                        disabled=not evaluacion_abierta,
+                    )
 
-    st.markdown("#### Valoración cualitativa del área")
-    deb_key = f"deb_{miembro}_{selected_area_id}"
-    fort_key = f"fort_{miembro}_{selected_area_id}"
+                    if nota_selected in (1, 2, 3):
+                        st.markdown(
+                            f"<div class='sdc-motivo-flag'>"
+                            f"{material_icon('edit_note', 16, '#991B1B')} "
+                            f"Motivo obligatorio (nota inferior a 4)</div>",
+                            unsafe_allow_html=True,
+                        )
+                        st.text_area(
+                            "Motivo obligatorio (nota inferior a 4)",
+                            key=motivo_key,
+                            height=88,
+                            label_visibility="collapsed",
+                            placeholder="Explica brevemente el motivo de esta valoración...",
+                            disabled=not evaluacion_abierta,
+                        )
 
-    col_deb, col_fort = st.columns(2)
+    st.markdown("#### Síntesis cualitativa del área")
+    deb_key = f"deb_{miembro}_{ciclo}_{selected_area_id}"
+    fort_key = f"fort_{miembro}_{ciclo}_{selected_area_id}"
+
+    col_deb, col_fort = st.columns(2, gap="medium")
     with col_deb:
         st.text_area(
             "Debilidades / Aspectos a mejorar + Propuesta de correcciones",
             key=deb_key,
-            height=130,
-            placeholder="Aspectos a mejorar y medidas concretas propuestas...",
+            height=135,
+            placeholder="Describe los aspectos a mejorar y qué medidas concretas propones...",
             disabled=not evaluacion_abierta,
         )
     with col_fort:
         st.text_area(
             "Fortalezas / Aspectos a mantener + Propuesta de mantenimiento / refuerzo",
             key=fort_key,
-            height=130,
-            placeholder="Puntos fuertes del área y cómo consolidarlos...",
+            height=135,
+            placeholder="Describe los puntos fuertes del área y cómo consolidarlos...",
             disabled=not evaluacion_abierta,
         )
 
-    if not evaluacion_abierta:
-        return
+    st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
-    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
-    btn_draft_col, btn_done_col = st.columns([1, 1.35])
-    with btn_draft_col:
-        save_draft = st.button("Guardar borrador", use_container_width=True)
-    with btn_done_col:
-        save_complete = st.button("Guardar y completar área", type="primary", use_container_width=True)
+    has_prev = cur_idx > 0
+    has_next = cur_idx < total_count - 1
+    prev_area_id = assigned_ids[cur_idx - 1] if has_prev else None
+    next_area_id = assigned_ids[cur_idx + 1] if has_next else None
 
-    if save_draft or save_complete:
+    def _collect_payload(require_complete: bool) -> tuple[list[dict[str, Any]], list[str], str, str, list[str]]:
         rows_to_save: list[dict[str, Any]] = []
         cleared_ids: list[str] = []
         missing: list[str] = []
 
-        for item in area["items"]:
-            item_id = item["id"]
-            nota_val = st.session_state.get(f"nota_{miembro}_{selected_area_id}_{item_id}")
-            motivo_val = (st.session_state.get(f"motivo_{miembro}_{selected_area_id}_{item_id}") or "").strip()
+        for item in items_list:
+            iid = item["id"]
+            nota_val = st.session_state.get(f"nota_{miembro}_{ciclo}_{selected_area_id}_{iid}")
+            motivo_val = (st.session_state.get(f"motivo_{miembro}_{ciclo}_{selected_area_id}_{iid}") or "").strip()
 
             if nota_val in (1, 2, 3, 4):
-                if save_complete and nota_val < 4 and not motivo_val:
-                    missing.append(f"**{item_id}**: falta el motivo obligatorio (nota {nota_val} < 4).")
+                if require_complete and nota_val < 4 and not motivo_val:
+                    missing.append(f"**{iid}**: falta el motivo obligatorio (nota {nota_val}).")
                 rows_to_save.append(
                     {
-                        "item_id": item_id,
+                        "item_id": iid,
                         "nota": int(nota_val),
                         "motivo": motivo_val if nota_val < 4 else "",
                     }
                 )
             else:
-                if save_complete:
-                    missing.append(f"**{item_id}**: falta seleccionar una nota (1 a 4).")
-                elif (selected_area_id, item_id) in respuestas_idx:
-                    cleared_ids.append(item_id)
+                if require_complete:
+                    missing.append(f"**{iid}**: falta seleccionar una puntuación.")
+                elif (selected_area_id, iid) in respuestas_idx:
+                    cleared_ids.append(iid)
 
-        debilidades_val = (st.session_state.get(deb_key) or "").strip()
-        fortalezas_val = (st.session_state.get(fort_key) or "").strip()
+        deb_val = (st.session_state.get(deb_key) or "").strip()
+        fort_val = (st.session_state.get(fort_key) or "").strip()
 
-        if save_complete:
-            if not debilidades_val:
+        if require_complete:
+            if not deb_val:
                 missing.append("**Debilidades / Aspectos a mejorar + Propuesta de correcciones**: obligatorio.")
-            if not fortalezas_val:
+            if not fort_val:
                 missing.append("**Fortalezas / Aspectos a mantener + Propuesta de mantenimiento / refuerzo**: obligatorio.")
 
+        return rows_to_save, cleared_ids, deb_val, fort_val, missing
+
+    # Barra de acciones limpia al pie
+    if evaluacion_abierta:
+        c_prev, c_draft, c_done, c_next = st.columns([0.9, 1.05, 1.35, 1.25], gap="small")
+        with c_prev:
+            go_prev = st.button(
+                "Área anterior",
+                icon=":material/arrow_back:",
+                disabled=not has_prev,
+                use_container_width=True,
+            )
+        with c_draft:
+            save_draft = st.button(
+                "Guardar borrador",
+                icon=":material/save:",
+                use_container_width=True,
+            )
+        with c_done:
+            save_complete = st.button(
+                "Guardar y completar área",
+                icon=":material/check_circle:",
+                type="primary",
+                use_container_width=True,
+            )
+        with c_next:
+            next_btn_label = "Siguiente área" if cur_status == "completada" else "Guardar y siguiente área"
+            save_and_next = st.button(
+                next_btn_label,
+                icon=":material/arrow_forward:",
+                disabled=not has_next,
+                use_container_width=True,
+            )
+
+        if go_prev and prev_area_id:
+            st.session_state["pending_eval_area"] = prev_area_id
+            st.session_state["eval_scroll_top"] = True
+            st.rerun()
+
+        if save_draft:
+            rows_s, cleared, deb_v, fort_v, _ = _collect_payload(require_complete=False)
+            try:
+                save_area_evaluation(
+                    miembro=miembro,
+                    area_id=selected_area_id,
+                    ciclo=ciclo,
+                    respuestas_rows=rows_s,
+                    debilidades=deb_v,
+                    fortalezas=fort_v,
+                    completada=False,
+                    cleared_item_ids=cleared,
+                )
+            except DatabaseError as exc:
+                st.error(str(exc))
+                return
+            st.session_state.setdefault("loaded_areas", set()).discard(f"{ciclo}::{selected_area_id}")
+            _ensure_member_data(miembro, ciclo, force=True)
+            st.session_state["eval_flash_success"] = f"Borrador guardado en {selected_area_id}."
+            st.rerun()
+
+        if save_complete or save_and_next:
+            # Si ya está completada y pulsa "Siguiente área", avanzar directo salvo que falte algo
+            if save_and_next and cur_status == "completada" and next_area_id:
+                rows_s, cleared, deb_v, fort_v, missing = _collect_payload(require_complete=True)
+                if not missing:
+                    try:
+                        save_area_evaluation(
+                            miembro=miembro,
+                            area_id=selected_area_id,
+                            ciclo=ciclo,
+                            respuestas_rows=rows_s,
+                            debilidades=deb_v,
+                            fortalezas=fort_v,
+                            completada=True,
+                            cleared_item_ids=cleared,
+                        )
+                    except DatabaseError as exc:
+                        st.error(str(exc))
+                        return
+                    st.session_state.setdefault("loaded_areas", set()).discard(f"{ciclo}::{selected_area_id}")
+                    _ensure_member_data(miembro, ciclo, force=True)
+                    st.session_state["pending_eval_area"] = next_area_id
+                    st.session_state["eval_scroll_top"] = True
+                    st.rerun()
+
+            rows_s, cleared, deb_v, fort_v, missing = _collect_payload(require_complete=True)
             if missing:
                 err_txt = "\n".join(f"- {m}" for m in missing)
-                st.error(f"No se puede completar el área porque faltan campos obligatorios:\n\n{err_txt}")
+                st.error(f"Completa los campos obligatorios antes de finalizar:\n\n{err_txt}")
                 return
 
-        try:
-            save_area_evaluation(
-                miembro=miembro,
-                area_id=selected_area_id,
-                respuestas_rows=rows_to_save,
-                debilidades=debilidades_val,
-                fortalezas=fortalezas_val,
-                completada=bool(save_complete),
-                cleared_item_ids=cleared_ids,
-            )
-        except DatabaseError as exc:
-            st.error(str(exc))
-            return
+            try:
+                save_area_evaluation(
+                    miembro=miembro,
+                    area_id=selected_area_id,
+                    ciclo=ciclo,
+                    respuestas_rows=rows_s,
+                    debilidades=deb_v,
+                    fortalezas=fort_v,
+                    completada=True,
+                    cleared_item_ids=cleared,
+                )
+            except DatabaseError as exc:
+                st.error(str(exc))
+                return
 
-        st.session_state.setdefault("loaded_areas", set()).discard(selected_area_id)
-        _ensure_member_data(miembro, force=True)
-        if save_complete:
-            st.session_state["eval_flash_success"] = (
-                f"Área **{selected_area_id} · {area['nombre']}** guardada y completada."
-            )
-        else:
-            st.session_state["eval_flash_success"] = (
-                f"Borrador de **{selected_area_id} · {area['nombre']}** guardado."
-            )
-        st.rerun()
+            st.session_state.setdefault("loaded_areas", set()).discard(f"{ciclo}::{selected_area_id}")
+            _ensure_member_data(miembro, ciclo, force=True)
+            if save_and_next and next_area_id:
+                st.session_state["pending_eval_area"] = next_area_id
+                st.session_state["eval_scroll_top"] = True
+                st.session_state["eval_flash_success"] = (
+                    f"{selected_area_id} completada. Continuando con {next_area_id}."
+                )
+            else:
+                st.session_state["eval_flash_success"] = (
+                    f"Área {selected_area_id} · {area['nombre']} completada correctamente."
+                )
+            st.rerun()
+    else:
+        c_prev, _, c_next = st.columns([1, 2, 1])
+        with c_prev:
+            if st.button("Área anterior", icon=":material/arrow_back:", disabled=not has_prev, use_container_width=True):
+                if prev_area_id:
+                    st.session_state["pending_eval_area"] = prev_area_id
+                    st.session_state["eval_scroll_top"] = True
+                    st.rerun()
+        with c_next:
+            if st.button("Siguiente área", icon=":material/arrow_forward:", disabled=not has_next, use_container_width=True):
+                if next_area_id:
+                    st.session_state["pending_eval_area"] = next_area_id
+                    st.session_state["eval_scroll_top"] = True
+                    st.rerun()

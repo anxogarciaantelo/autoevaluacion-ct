@@ -1,4 +1,4 @@
-"""Capa de acceso a datos en Supabase: seed automático, evaluación y CRUD completo."""
+"""Capa de persistencia de datos: ciclos, cuestionario, evaluaciones y gestión."""
 
 from __future__ import annotations
 
@@ -10,25 +10,24 @@ from supabase import Client, create_client
 
 from data_loader import build_cuestionario_from_rows, load_preguntas_json
 
+DEFAULT_CICLO = "1.ª Vuelta 2026/27"
+
 DEFAULT_CONFIG: dict[str, str] = {
     "evaluacion_abierta": "true",
-    "titulo_evaluacion": "Autoevaluación del Cuerpo Técnico",
+    "titulo_evaluacion": "Evaluación Cuerpo Técnico — Temporada 2026/27",
 }
 
 
 class DatabaseError(Exception):
-    """Error controlado para mostrar mensajes amigables en la interfaz."""
+    """Error controlado con mensaje limpio para el usuario final."""
 
 
 def _raise_db_error(friendly_msg: str, exc: Exception) -> None:
-    """Traduce errores de Supabase/PostgREST (incluido 42501) a DatabaseError sin filtrar secretos."""
+    """Convierte excepciones internas en DatabaseError sin exponer detalles técnicos."""
     raw = str(exc)
     if "42501" in raw or "permission denied" in raw.lower():
         raise DatabaseError(
-            f"{friendly_msg} Permiso denegado en Supabase (código 42501). "
-            "Ejecuta en el SQL Editor de Supabase: "
-            "`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role; "
-            "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;`"
+            f"{friendly_msg} Permisos de acceso pendientes en el servidor de datos."
         ) from exc
     raise DatabaseError(friendly_msg) from exc
 
@@ -39,28 +38,26 @@ def _build_supabase_client(url: str, service_key: str) -> Client:
 
 
 def get_supabase_client() -> Client:
-    """Obtiene el cliente de Supabase leyendo exclusivamente desde st.secrets."""
+    """Obtiene el cliente de datos leyendo credenciales configuradas."""
     try:
         url = str(st.secrets["SUPABASE_URL"]).strip()
         service_key = str(st.secrets["SUPABASE_SERVICE_KEY"]).strip()
     except Exception as exc:
         raise DatabaseError(
-            "Falta la configuración de conexión (SUPABASE_URL / SUPABASE_SERVICE_KEY) en .streamlit/secrets.toml."
+            "La plataforma no tiene configurada la conexión de datos."
         ) from exc
 
     if not url or not service_key:
-        raise DatabaseError(
-            "Las credenciales de Supabase están vacías. Revisa .streamlit/secrets.toml."
-        )
+        raise DatabaseError("Las credenciales de acceso a datos están incompletas.")
 
     try:
         return _build_supabase_client(url, service_key)
     except Exception as exc:
-        raise DatabaseError("No se pudo inicializar la conexión con Supabase.") from exc
+        raise DatabaseError("No se pudo establecer conexión con el servidor de datos.") from exc
 
 
 def get_admin_pin() -> str:
-    """Lee ADMIN_PIN de st.secrets con valor por defecto 'admin'."""
+    """Obtiene el PIN de dirección/administración configurado."""
     try:
         return str(st.secrets.get("ADMIN_PIN", "admin")).strip()
     except Exception:
@@ -68,7 +65,7 @@ def get_admin_pin() -> str:
 
 
 def authenticate_member_by_pin(pin: str) -> dict[str, Any] | None:
-    """Valida el PIN personal contra eval_miembros (excluye ruta admin)."""
+    """Valida el PIN personal de un miembro del cuerpo técnico."""
     clean_pin = (pin or "").strip()
     if not clean_pin:
         return None
@@ -83,7 +80,7 @@ def authenticate_member_by_pin(pin: str) -> dict[str, Any] | None:
             .execute()
         )
     except Exception as exc:
-        _raise_db_error("No se pudo verificar el PIN en este momento.", exc)
+        _raise_db_error("No se pudo validar tu PIN en este momento.", exc)
 
     rows = resp.data or []
     if not rows:
@@ -96,14 +93,102 @@ def authenticate_member_by_pin(pin: str) -> dict[str, Any] | None:
     }
 
 
+# --- Ciclos / Periodos ---
+
+def fetch_ciclos() -> list[dict[str, Any]]:
+    """Lista los ciclos de evaluación ordenados del más reciente al más antiguo."""
+    client = get_supabase_client()
+    try:
+        res = (
+            client.table("eval_ciclos")
+            .select("nombre, activo, created_at")
+            .order("created_at", desc=True)
+            .execute()
+        )
+    except Exception as exc:
+        _raise_db_error("No se pudieron cargar los periodos de evaluación.", exc)
+
+    rows = res.data or []
+    if not rows:
+        try:
+            client.table("eval_ciclos").upsert(
+                {"nombre": DEFAULT_CICLO, "activo": True},
+                on_conflict="nombre",
+            ).execute()
+            res = (
+                client.table("eval_ciclos")
+                .select("nombre, activo, created_at")
+                .order("created_at", desc=True)
+                .execute()
+            )
+            rows = res.data or []
+        except Exception as exc:
+            _raise_db_error("No se pudo inicializar el periodo de evaluación.", exc)
+    return rows
+
+
+def get_active_ciclo() -> str:
+    """Devuelve el nombre del ciclo marcado como activo."""
+    ciclos = fetch_ciclos()
+    for c in ciclos:
+        if c.get("activo"):
+            return str(c["nombre"])
+    return str(ciclos[0]["nombre"]) if ciclos else DEFAULT_CICLO
+
+
+def create_ciclo(nombre: str, activar: bool = True) -> None:
+    """Crea un nuevo periodo de evaluación sin eliminar los anteriores."""
+    clean_name = nombre.strip()
+    if not clean_name:
+        raise DatabaseError("El nombre del nuevo periodo es obligatorio.")
+
+    client = get_supabase_client()
+    try:
+        existing = (
+            client.table("eval_ciclos")
+            .select("nombre")
+            .eq("nombre", clean_name)
+            .limit(1)
+            .execute()
+        )
+        if existing.data:
+            raise DatabaseError(f"Ya existe un periodo llamado '{clean_name}'.")
+
+        if activar:
+            client.table("eval_ciclos").update({"activo": False}).neq("nombre", clean_name).execute()
+
+        client.table("eval_ciclos").insert(
+            {"nombre": clean_name, "activo": bool(activar)}
+        ).execute()
+    except DatabaseError:
+        raise
+    except Exception as exc:
+        _raise_db_error("No se pudo crear el nuevo periodo de evaluación.", exc)
+
+
+def set_active_ciclo(nombre: str) -> None:
+    """Activa el periodo indicado y desactiva los demás."""
+    clean_name = nombre.strip()
+    if not clean_name:
+        return
+    client = get_supabase_client()
+    try:
+        client.table("eval_ciclos").update({"activo": False}).neq("nombre", clean_name).execute()
+        client.table("eval_ciclos").update({"activo": True}).eq("nombre", clean_name).execute()
+    except Exception as exc:
+        _raise_db_error("No se pudo cambiar el periodo activo.", exc)
+
+
+# --- Configuración y Cuestionario ---
+
 def fetch_config() -> dict[str, str]:
-    """Lee eval_config aplicando valores por defecto seguros."""
+    """Lee la configuración general aplicando valores predeterminados."""
     client = get_supabase_client()
     config = dict(DEFAULT_CONFIG)
     try:
         res = client.table("eval_config").select("clave, valor").execute()
     except Exception as exc:
-        _raise_db_error("No se pudo cargar la configuración de evaluación.", exc)
+        _raise_db_error("No se pudo cargar la configuración de la evaluación.", exc)
 
     for row in res.data or []:
         clave = str(row.get("clave", "")).strip()
@@ -113,7 +198,7 @@ def fetch_config() -> dict[str, str]:
 
 
 def save_config(updates: dict[str, str]) -> None:
-    """Guarda claves de configuración en eval_config."""
+    """Actualiza parámetros generales de la convocatoria."""
     if not updates:
         return
     client = get_supabase_client()
@@ -121,16 +206,16 @@ def save_config(updates: dict[str, str]) -> None:
     try:
         client.table("eval_config").upsert(payload, on_conflict="clave").execute()
     except Exception as exc:
-        _raise_db_error("No se pudo guardar la configuración en Supabase.", exc)
+        _raise_db_error("No se pudo guardar la configuración.", exc)
 
 
 def ensure_seeded_and_fetch_cuestionario() -> dict[str, Any]:
-    """Si eval_areas está vacía, importa preguntas.json y luego lee todo desde Supabase."""
+    """Carga áreas y preguntas desde la base de datos (con carga inicial automática si está vacía)."""
     client = get_supabase_client()
     try:
         areas_res = client.table("eval_areas").select("id, nombre, orden").order("orden").execute()
     except Exception as exc:
-        _raise_db_error("No se pudieron cargar las áreas desde Supabase.", exc)
+        _raise_db_error("No se pudieron cargar las áreas de evaluación.", exc)
 
     areas_rows = areas_res.data or []
     if not areas_rows:
@@ -154,7 +239,11 @@ def ensure_seeded_and_fetch_cuestionario() -> dict[str, Any]:
                         "id": str(item["id"]).strip(),
                         "area_id": area_id,
                         "texto": str(item["texto"]).strip(),
-                        "kpi_label": str(raw_kpi).strip() if raw_kpi is not None and str(raw_kpi).strip() else None,
+                        "kpi_label": (
+                            str(raw_kpi).strip()
+                            if raw_kpi is not None and str(raw_kpi).strip()
+                            else None
+                        ),
                         "orden": i_idx,
                     }
                 )
@@ -164,7 +253,6 @@ def ensure_seeded_and_fetch_cuestionario() -> dict[str, Any]:
                 client.table("eval_areas").upsert(seed_areas, on_conflict="id").execute()
             if seed_items:
                 client.table("eval_items").upsert(seed_items, on_conflict="id").execute()
-            # Asegurar claves iniciales de config si no existen
             cfg_res = client.table("eval_config").select("clave").execute()
             existing_keys = {str(r["clave"]) for r in (cfg_res.data or [])}
             missing_cfg = [
@@ -178,10 +266,7 @@ def ensure_seeded_and_fetch_cuestionario() -> dict[str, Any]:
             areas_res = client.table("eval_areas").select("id, nombre, orden").order("orden").execute()
             areas_rows = areas_res.data or []
         except Exception as exc:
-            _raise_db_error(
-                "No se pudo realizar la carga inicial automática desde preguntas.json hacia Supabase.",
-                exc,
-            )
+            _raise_db_error("No se pudo inicializar la estructura inicial de áreas y preguntas.", exc)
 
     try:
         items_res = (
@@ -191,31 +276,36 @@ def ensure_seeded_and_fetch_cuestionario() -> dict[str, Any]:
             .execute()
         )
     except Exception as exc:
-        _raise_db_error("No se pudieron cargar las preguntas desde Supabase.", exc)
+        _raise_db_error("No se pudieron cargar las preguntas de evaluación.", exc)
 
     return build_cuestionario_from_rows(areas_rows, items_res.data or [])
 
 
+# --- Evaluación del Miembro (filtrada por ciclo) ---
+
 def fetch_member_data(
     miembro: str,
+    ciclo: str,
 ) -> tuple[dict[tuple[str, str], dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Carga las respuestas y resúmenes de área guardados para un miembro."""
+    """Carga las respuestas y resúmenes guardados de un miembro en el ciclo activo."""
     client = get_supabase_client()
     try:
         resp_items = (
             client.table("eval_respuestas")
-            .select("area_id, item_id, nota, motivo, updated_at")
+            .select("area_id, item_id, nota, motivo, updated_at, ciclo")
             .eq("miembro", miembro)
+            .eq("ciclo", ciclo)
             .execute()
         )
         resp_resumen = (
             client.table("eval_resumen_area")
-            .select("area_id, debilidades, fortalezas, completada, updated_at")
+            .select("area_id, debilidades, fortalezas, completada, updated_at, ciclo")
             .eq("miembro", miembro)
+            .eq("ciclo", ciclo)
             .execute()
         )
     except Exception as exc:
-        _raise_db_error("No se pudieron cargar tus respuestas guardadas desde Supabase.", exc)
+        _raise_db_error("No se pudieron cargar tus respuestas guardadas.", exc)
 
     respuestas_idx: dict[tuple[str, str], dict[str, Any]] = {
         (str(row["area_id"]), str(row["item_id"])): row for row in (resp_items.data or [])
@@ -229,13 +319,14 @@ def fetch_member_data(
 def save_area_evaluation(
     miembro: str,
     area_id: str,
+    ciclo: str,
     respuestas_rows: list[dict[str, Any]],
     debilidades: str,
     fortalezas: str,
     completada: bool = True,
     cleared_item_ids: list[str] | None = None,
 ) -> None:
-    """Guarda respuestas parciales (borrador) o completas del área en Supabase."""
+    """Guarda borrador o evaluación completada del área para el ciclo indicado."""
     client = get_supabase_client()
     now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -247,6 +338,7 @@ def save_area_evaluation(
             "nota": int(row["nota"]),
             "motivo": (str(row.get("motivo") or "").strip() if int(row["nota"]) < 4 else ""),
             "updated_at": now_iso,
+            "ciclo": ciclo,
         }
         for row in respuestas_rows
         if row.get("nota") in (1, 2, 3, 4)
@@ -259,13 +351,14 @@ def save_area_evaluation(
         "fortalezas": fortalezas.strip(),
         "completada": bool(completada),
         "updated_at": now_iso,
+        "ciclo": ciclo,
     }
 
     try:
         if items_payload:
             client.table("eval_respuestas").upsert(
                 items_payload,
-                on_conflict="miembro,area_id,item_id",
+                on_conflict="miembro,area_id,item_id,ciclo",
             ).execute()
 
         if cleared_item_ids:
@@ -276,22 +369,22 @@ def save_area_evaluation(
                     .eq("miembro", miembro)
                     .eq("area_id", area_id)
                     .eq("item_id", str(item_id))
+                    .eq("ciclo", ciclo)
                     .execute()
                 )
 
         client.table("eval_resumen_area").upsert(
             resumen_payload,
-            on_conflict="miembro,area_id",
+            on_conflict="miembro,area_id,ciclo",
         ).execute()
     except Exception as exc:
-        _raise_db_error(
-            "No se pudieron guardar los datos del área. Comprueba tu conexión e inténtalo de nuevo.",
-            exc,
-        )
+        _raise_db_error("No se pudieron guardar los datos del área. Inténtalo de nuevo.", exc)
 
 
-def fetch_all_admin_data() -> dict[str, Any]:
-    """Carga miembros, respuestas, resúmenes, KPIs, configuración y plan de acción."""
+# --- Datos Globales de Administración (filtrados por ciclo) ---
+
+def fetch_all_admin_data(ciclo: str) -> dict[str, Any]:
+    """Carga miembros, configuración, ciclos y datos del ciclo seleccionado."""
     client = get_supabase_client()
     try:
         miembros_res = (
@@ -302,28 +395,35 @@ def fetch_all_admin_data() -> dict[str, Any]:
         )
         respuestas_res = (
             client.table("eval_respuestas")
-            .select("miembro, area_id, item_id, nota, motivo, updated_at")
+            .select("miembro, area_id, item_id, nota, motivo, updated_at, ciclo")
+            .eq("ciclo", ciclo)
             .execute()
         )
         resumenes_res = (
             client.table("eval_resumen_area")
-            .select("miembro, area_id, debilidades, fortalezas, completada, updated_at")
+            .select("miembro, area_id, debilidades, fortalezas, completada, updated_at, ciclo")
+            .eq("ciclo", ciclo)
             .execute()
         )
         kpis_res = (
             client.table("eval_kpis")
-            .select("area_id, item_id, valor_kpi, updated_at")
+            .select("area_id, item_id, valor_kpi, updated_at, ciclo")
+            .eq("ciclo", ciclo)
             .execute()
         )
         config_res = client.table("eval_config").select("clave, valor").execute()
         plan_res = (
             client.table("eval_plan_accion")
-            .select("id, area_id, problema, accion, responsable, fecha_revision, estado, updated_at")
+            .select("id, area_id, problema, accion, responsable, fecha_revision, estado, updated_at, ciclo")
+            .eq("ciclo", ciclo)
             .order("id")
             .execute()
         )
+        ciclos = fetch_ciclos()
+    except DatabaseError:
+        raise
     except Exception as exc:
-        _raise_db_error("No se pudieron cargar los datos de administración desde Supabase.", exc)
+        _raise_db_error("No se pudieron cargar los datos del panel de dirección.", exc)
 
     config = dict(DEFAULT_CONFIG)
     for row in config_res.data or []:
@@ -335,6 +435,8 @@ def fetch_all_admin_data() -> dict[str, Any]:
     kpis_by_key = {(str(r["area_id"]), str(r["item_id"])): r for r in kpis}
 
     return {
+        "ciclo": ciclo,
+        "ciclos": ciclos,
         "miembros": miembros_res.data or [],
         "respuestas": respuestas_res.data or [],
         "resumenes": resumenes_res.data or [],
@@ -345,8 +447,8 @@ def fetch_all_admin_data() -> dict[str, Any]:
     }
 
 
-def save_kpis(kpi_rows: list[dict[str, Any]]) -> None:
-    """Guarda o actualiza los valores de KPIs en eval_kpis mediante upsert."""
+def save_kpis(ciclo: str, kpi_rows: list[dict[str, Any]]) -> None:
+    """Guarda o actualiza los indicadores KPI objetivos para el ciclo activo."""
     if not kpi_rows:
         return
 
@@ -356,6 +458,7 @@ def save_kpis(kpi_rows: list[dict[str, Any]]) -> None:
         {
             "area_id": str(row["area_id"]),
             "item_id": str(row["item_id"]),
+            "ciclo": ciclo,
             "valor_kpi": str(row.get("valor_kpi") or "").strip(),
             "updated_at": now_iso,
         }
@@ -363,15 +466,14 @@ def save_kpis(kpi_rows: list[dict[str, Any]]) -> None:
     ]
 
     try:
-        client.table("eval_kpis").upsert(payload, on_conflict="area_id,item_id").execute()
+        client.table("eval_kpis").upsert(payload, on_conflict="area_id,item_id,ciclo").execute()
     except Exception as exc:
-        _raise_db_error("No se pudieron guardar los KPIs en Supabase.", exc)
+        _raise_db_error("No se pudieron guardar los indicadores KPI.", exc)
 
 
 # --- Gestión de Miembros ---
 
 def save_members_areas(updates: dict[str, list[str]]) -> None:
-    """Actualiza areas_asignadas para cada miembro indicado."""
     client = get_supabase_client()
     try:
         for nombre, areas_list in updates.items():
@@ -382,17 +484,16 @@ def save_members_areas(updates: dict[str, list[str]]) -> None:
                 .execute()
             )
     except Exception as exc:
-        _raise_db_error("No se pudo actualizar la asignación de áreas de los miembros.", exc)
+        _raise_db_error("No se pudo guardar la asignación de áreas.", exc)
 
 
 def create_member(nombre: str, pin: str, areas_asignadas: list[str]) -> None:
-    """Crea un nuevo miembro del cuerpo técnico en eval_miembros."""
     clean_name = nombre.strip()
     clean_pin = pin.strip()
     if not clean_name or not clean_pin:
         raise DatabaseError("El nombre y el PIN son obligatorios.")
     if clean_pin == get_admin_pin():
-        raise DatabaseError("El PIN de un miembro no puede coincidir con el PIN de administración.")
+        raise DatabaseError("El PIN de un miembro no puede coincidir con el PIN de dirección.")
 
     client = get_supabase_client()
     try:
@@ -414,17 +515,16 @@ def create_member(nombre: str, pin: str, areas_asignadas: list[str]) -> None:
     except DatabaseError:
         raise
     except Exception as exc:
-        _raise_db_error("No se pudo crear el nuevo miembro.", exc)
+        _raise_db_error("No se pudo registrar el nuevo miembro.", exc)
 
 
 def update_member(old_nombre: str, new_nombre: str, new_pin: str) -> None:
-    """Edita el nombre y/o PIN de un miembro existente."""
     clean_new = new_nombre.strip()
     clean_pin = new_pin.strip()
     if not clean_new or not clean_pin:
-        raise DatabaseError("El nombre y el PIN no pueden estar vacíos.")
+        raise DatabaseError("El nombre y el PIN no pueden quedar vacíos.")
     if clean_pin == get_admin_pin():
-        raise DatabaseError("El PIN de un miembro no puede coincidir con el PIN de administración.")
+        raise DatabaseError("El PIN de un miembro no puede coincidir con el PIN de dirección.")
 
     client = get_supabase_client()
     try:
@@ -452,23 +552,22 @@ def update_member(old_nombre: str, new_nombre: str, new_pin: str) -> None:
 
 
 def delete_member(nombre: str) -> None:
-    """Elimina un miembro y sus evaluaciones asociadas."""
     client = get_supabase_client()
     try:
         client.table("eval_respuestas").delete().eq("miembro", nombre).execute()
         client.table("eval_resumen_area").delete().eq("miembro", nombre).execute()
         client.table("eval_miembros").delete().eq("nombre", nombre).execute()
     except Exception as exc:
-        _raise_db_error("No se pudo eliminar el miembro.", exc)
+        _raise_db_error("No se pudo eliminar el miembro seleccionado.", exc)
 
 
-# --- Gestión de Áreas e Ítems ---
+# --- Gestión de Áreas, Preguntas e Indicadores KPI ---
 
 def create_area(area_id: str, nombre: str, orden: int) -> None:
     clean_id = area_id.strip().upper()
     clean_name = nombre.strip()
     if not clean_id or not clean_name:
-        raise DatabaseError("El código/ID y el nombre del área son obligatorios.")
+        raise DatabaseError("El código y el nombre del área son obligatorios.")
 
     client = get_supabase_client()
     try:
@@ -487,7 +586,7 @@ def create_area(area_id: str, nombre: str, orden: int) -> None:
 def update_area(area_id: str, nombre: str, orden: int) -> None:
     clean_name = nombre.strip()
     if not clean_name:
-        raise DatabaseError("El nombre del área no puede estar vacío.")
+        raise DatabaseError("El nombre del área no puede quedar vacío.")
     client = get_supabase_client()
     try:
         client.table("eval_areas").update(
@@ -498,7 +597,6 @@ def update_area(area_id: str, nombre: str, orden: int) -> None:
 
 
 def delete_area(area_id: str) -> None:
-    """Elimina un área, sus preguntas, respuestas, KPIs, acuerdos y referencias en miembros."""
     client = get_supabase_client()
     try:
         client.table("eval_respuestas").delete().eq("area_id", area_id).execute()
@@ -549,7 +647,7 @@ def create_item(
     except DatabaseError:
         raise
     except Exception as exc:
-        _raise_db_error("No se pudo crear la pregunta.", exc)
+        _raise_db_error("No se pudo añadir la pregunta.", exc)
 
 
 def update_item(
@@ -560,7 +658,7 @@ def update_item(
 ) -> None:
     clean_text = texto.strip()
     if not clean_text:
-        raise DatabaseError("El texto de la pregunta no puede estar vacío.")
+        raise DatabaseError("El texto de la pregunta no puede quedar vacío.")
     clean_kpi = kpi_label.strip() if kpi_label and kpi_label.strip() else None
 
     client = get_supabase_client()
@@ -576,6 +674,20 @@ def update_item(
         _raise_db_error("No se pudo actualizar la pregunta.", exc)
 
 
+def update_item_kpi_labels(updates: list[dict[str, Any]]) -> None:
+    """Actualiza en lote las etiquetas KPI de las preguntas seleccionadas."""
+    if not updates:
+        return
+    client = get_supabase_client()
+    try:
+        for row in updates:
+            raw_kpi = row.get("kpi_label")
+            clean_kpi = str(raw_kpi).strip() if raw_kpi is not None and str(raw_kpi).strip() else None
+            client.table("eval_items").update({"kpi_label": clean_kpi}).eq("id", str(row["id"])).execute()
+    except Exception as exc:
+        _raise_db_error("No se pudieron actualizar los indicadores KPI.", exc)
+
+
 def delete_item(item_id: str, area_id: str) -> None:
     client = get_supabase_client()
     try:
@@ -586,9 +698,10 @@ def delete_item(item_id: str, area_id: str) -> None:
         _raise_db_error("No se pudo eliminar la pregunta.", exc)
 
 
-# --- Plan de Acción ---
+# --- Plan de Acción (filtrado por ciclo) ---
 
 def create_action_item(
+    ciclo: str,
     area_id: str,
     problema: str,
     accion: str,
@@ -597,13 +710,14 @@ def create_action_item(
     estado: str = "Pendiente",
 ) -> None:
     if not problema.strip() or not accion.strip():
-        raise DatabaseError("Los campos 'Problema / Área de mejora' y 'Acción acordada' son obligatorios.")
+        raise DatabaseError("Los campos de problema detectado y acción acordada son obligatorios.")
 
     client = get_supabase_client()
     now_iso = datetime.now(timezone.utc).isoformat()
     try:
         client.table("eval_plan_accion").insert(
             {
+                "ciclo": ciclo,
                 "area_id": area_id,
                 "problema": problema.strip(),
                 "accion": accion.strip(),
@@ -649,4 +763,4 @@ def delete_action_item(action_id: int) -> None:
     try:
         client.table("eval_plan_accion").delete().eq("id", action_id).execute()
     except Exception as exc:
-        _raise_db_error("No se pudo eliminar el acuerdo del plan de acción.", exc)
+        _raise_db_error("No se pudo eliminar el acuerdo seleccionado.", exc)

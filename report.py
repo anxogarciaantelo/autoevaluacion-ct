@@ -1,4 +1,4 @@
-"""Analítica de participación, gráficos Plotly, informe HTML corporativo y CSV."""
+"""Analítica en escala sobre 10, matriz HTML sin scroll, 3 gráficos Plotly, HTML y CSV."""
 
 from __future__ import annotations
 
@@ -9,34 +9,41 @@ import statistics
 from datetime import datetime
 from typing import Any
 
-import pandas as pd
 import plotly.graph_objects as go
 
 from data_loader import get_area_status, normalize_areas_asignadas
 
-CRITICAL_MEAN_THRESHOLD = 3.0
-CRITICAL_STD_THRESHOLD = 0.8
+CRITICAL_MEAN_10 = 7.5
+CRITICAL_STD_10 = 2.0
 
-SDC_NAVY = "#0B2545"
-SDC_BLUE = "#0072CE"
-SDC_RED = "#C8102E"
-SDC_SLATE = "#334155"
+SDC_NAVY = "#0B2239"
+SDC_CELESTE = "#2DA9E1"
+SDC_RED = "#E01E26"
+SDC_AMBER = "#D97706"
+SDC_AMBER_LIGHT = "#F59E0B"
+SDC_GREEN = "#059669"
+SDC_GOLD = "#F2C21A"
 
 
 def _esc(value: Any) -> str:
-    """Escapa cualquier texto dinámico para prevenir XSS en HTML."""
+    """Escapa texto dinámico para prevenir inyección XSS."""
     return html.escape(str(value if value is not None else ""), quote=True)
 
 
-def _fmt_num(value: float | None, decimals: int = 2) -> str:
+def to_scale_10(nota_4: float) -> float:
+    """Convierte puntuación de escala 1–4 a escala sobre 10 (1->2.5, 2->5.0, 3->7.5, 4->10.0)."""
+    return (float(nota_4) / 4.0) * 10.0
+
+
+def _fmt_10(value: float | None, decimals: int = 2) -> str:
     return f"{value:.{decimals}f}" if value is not None else "—"
 
 
-def build_participation_df(
+def build_participation_html_table(
     cuestionario: dict[str, Any],
     admin_data: dict[str, Any],
-) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Construye matriz miembros × áreas (✅ / 🟡 / ⏳ / —) y métricas globales."""
+) -> tuple[str, dict[str, Any]]:
+    """Genera matriz HTML Miembros × Áreas a ancho completo sin scroll y métricas."""
     areas = cuestionario["areas"]
     valid_area_ids = [a["id"] for a in areas]
     miembros = admin_data.get("miembros", [])
@@ -52,27 +59,29 @@ def build_participation_df(
         (str(r["miembro"]), str(r["area_id"])): r for r in resumenes
     }
 
-    rows: list[dict[str, str]] = []
     total_assigned = 0
     total_completed = 0
     total_draft = 0
     members_with_assigned = 0
     members_completed = 0
 
+    body_rows_html: list[str] = []
+
     for member in miembros:
         nombre = str(member.get("nombre", "")).strip()
         assigned_ids = normalize_areas_asignadas(member.get("areas_asignadas"), valid_area_ids)
         assigned_set = set(assigned_ids)
-        row_dict: dict[str, str] = {"Miembro": nombre}
         member_done = 0
 
         if assigned_set:
             members_with_assigned += 1
 
+        cells_html = [f"<td>{_esc(nombre)}</td>"]
+
         for area in areas:
             area_id = area["id"]
             if area_id not in assigned_set:
-                row_dict[area_id] = "—"
+                cells_html.append('<td title="No asignada"><span style="color:#94A3B8;">—</span></td>')
                 continue
 
             total_assigned += 1
@@ -80,24 +89,50 @@ def build_participation_df(
             res_map = resumen_by_member_area.get((nombre, area_id))
             status = get_area_status(area, resp_map, res_map)
             if status == "completada":
-                row_dict[area_id] = "✅"
                 member_done += 1
                 total_completed += 1
+                cells_html.append(
+                    '<td title="Completada">'
+                    '<span class="material-symbols-rounded" style="font-size:19px;color:#059669;">check_circle</span>'
+                    "</td>"
+                )
             elif status == "borrador":
-                row_dict[area_id] = "🟡"
                 total_draft += 1
+                cells_html.append(
+                    '<td title="Borrador">'
+                    '<span class="material-symbols-rounded" style="font-size:19px;color:#D97706;">edit_note</span>'
+                    "</td>"
+                )
             else:
-                row_dict[area_id] = "⏳"
+                cells_html.append(
+                    '<td title="Pendiente">'
+                    '<span class="material-symbols-rounded" style="font-size:19px;color:#94A3B8;">schedule</span>'
+                    "</td>"
+                )
 
         if assigned_set and member_done == len(assigned_set):
             members_completed += 1
 
-        row_dict["Progreso"] = f"{member_done}/{len(assigned_set)}"
-        rows.append(row_dict)
+        cells_html.append(
+            f'<td><span class="sdc-prog-pill">{member_done}/{len(assigned_set)}</span></td>'
+        )
+        body_rows_html.append(f"<tr>{''.join(cells_html)}</tr>")
+
+    header_cells = ["<th>Miembro</th>"]
+    for area in areas:
+        header_cells.append(f'<th title="{_esc(area["nombre"])}">{_esc(area["id"])}</th>')
+    header_cells.append("<th>Progreso</th>")
+
+    table_html = (
+        '<div class="sdc-matrix-wrap">'
+        '<table class="sdc-matrix">'
+        f"<thead><tr>{''.join(header_cells)}</tr></thead>"
+        f"<tbody>{''.join(body_rows_html)}</tbody>"
+        "</table>"
+        "</div>"
+    )
 
     participation_pct = round((total_completed / total_assigned) * 100) if total_assigned > 0 else 0
-    columns = ["Miembro", *valid_area_ids, "Progreso"]
-    df = pd.DataFrame(rows, columns=columns)
     stats = {
         "total_members": len(miembros),
         "members_with_assigned": members_with_assigned,
@@ -107,7 +142,7 @@ def build_participation_df(
         "total_draft": total_draft,
         "participation_pct": participation_pct,
     }
-    return df, stats
+    return table_html, stats
 
 
 def compute_report_data(
@@ -115,7 +150,7 @@ def compute_report_data(
     admin_data: dict[str, Any],
     selected_area_id: str = "ALL",
 ) -> dict[str, Any]:
-    """Calcula estadísticas, alertas críticas, motivos, resúmenes y plan de acción."""
+    """Agrega resultados convertidos a escala sobre 10, alertas, motivos y plan de acción."""
     escala: dict[int, str] = cuestionario["escala"]
     areas = cuestionario["areas"]
     areas_by_id = cuestionario["areas_by_id"]
@@ -144,13 +179,13 @@ def compute_report_data(
     area_blocks: list[dict[str, Any]] = []
     area_summary_rows: list[dict[str, Any]] = []
     critical_items: list[dict[str, Any]] = []
-    all_notas: list[int] = []
+    all_notas_10: list[float] = []
     total_respuestas = 0
 
     for area in areas:
         area_id = area["id"]
         area_nombre = area["nombre"]
-        area_notas: list[int] = []
+        area_notas_10: list[float] = []
         area_resp_count = 0
         area_critical_count = 0
         items_data: list[dict[str, Any]] = []
@@ -158,32 +193,32 @@ def compute_report_data(
         for item in area["items"]:
             item_id = item["id"]
             item_resps = resp_by_item.get((area_id, item_id), [])
-            notas = [
-                int(r["nota"])
+            notas_10 = [
+                to_scale_10(int(r["nota"]))
                 for r in item_resps
                 if r.get("nota") is not None and int(r["nota"]) in (1, 2, 3, 4)
             ]
 
-            n = len(notas)
-            media = statistics.mean(notas) if n > 0 else None
-            min_nota = min(notas) if n > 0 else None
-            max_nota = max(notas) if n > 0 else None
-            std = statistics.pstdev(notas) if n >= 2 else (0.0 if n == 1 else None)
+            n = len(notas_10)
+            media_10 = statistics.mean(notas_10) if n > 0 else None
+            min_10 = min(notas_10) if n > 0 else None
+            max_10 = max(notas_10) if n > 0 else None
+            std_10 = statistics.pstdev(notas_10) if n >= 2 else (0.0 if n == 1 else None)
 
-            area_notas.extend(notas)
-            all_notas.extend(notas)
+            area_notas_10.extend(notas_10)
+            all_notas_10.extend(notas_10)
             area_resp_count += n
             total_respuestas += n
 
-            is_low_mean = media is not None and media < CRITICAL_MEAN_THRESHOLD
-            is_high_std = n >= 2 and std is not None and std >= CRITICAL_STD_THRESHOLD
+            is_low_mean = media_10 is not None and media_10 < CRITICAL_MEAN_10
+            is_high_std = n >= 2 and std_10 is not None and std_10 >= CRITICAL_STD_10
             is_critical = is_low_mean or is_high_std
 
             alert_reasons: list[str] = []
             if is_low_mean:
-                alert_reasons.append(f"Media < {CRITICAL_MEAN_THRESHOLD:.1f}")
+                alert_reasons.append(f"Media < {CRITICAL_MEAN_10:.1f} / 10")
             if is_high_std:
-                alert_reasons.append(f"DT ≥ {CRITICAL_STD_THRESHOLD:.1f}")
+                alert_reasons.append(f"Discrepancia >= {CRITICAL_STD_10:.1f}")
 
             if is_critical:
                 area_critical_count += 1
@@ -199,12 +234,13 @@ def compute_report_data(
                         motivos_list.append(
                             {
                                 "miembro": str(r.get("miembro", "")).strip(),
-                                "nota": nota_val,
+                                "nota_4": nota_val,
+                                "nota_10": to_scale_10(nota_val),
                                 "escala_label": escala.get(nota_val, str(nota_val)),
                                 "motivo": motivo_txt,
                             }
                         )
-            motivos_list.sort(key=lambda m: (m["nota"], m["miembro"]))
+            motivos_list.sort(key=lambda m: (m["nota_10"], m["miembro"]))
 
             kpi_row = kpis_by_key.get((area_id, item_id))
             valor_kpi = str(kpi_row.get("valor_kpi") or "").strip() if kpi_row else ""
@@ -217,10 +253,10 @@ def compute_report_data(
                 "kpi_label": item.get("kpi_label"),
                 "valor_kpi": valor_kpi,
                 "n": n,
-                "media": media,
-                "min_nota": min_nota,
-                "max_nota": max_nota,
-                "std": std,
+                "media_10": media_10,
+                "min_10": min_10,
+                "max_10": max_10,
+                "std_10": std_10,
                 "is_critical": is_critical,
                 "alert_reasons": alert_reasons,
                 "motivos": motivos_list,
@@ -229,7 +265,12 @@ def compute_report_data(
             if is_critical:
                 critical_items.append(item_summary)
 
-        area_media = statistics.mean(area_notas) if area_notas else None
+        area_media_10 = statistics.mean(area_notas_10) if area_notas_10 else None
+        area_std_10 = (
+            statistics.pstdev(area_notas_10)
+            if len(area_notas_10) >= 2
+            else (0.0 if len(area_notas_10) == 1 else None)
+        )
         n_evaluadores = len(evaluadores_by_area.get(area_id, set()))
 
         area_resumenes = sorted(
@@ -251,7 +292,8 @@ def compute_report_data(
             {
                 "area_id": area_id,
                 "area_nombre": area_nombre,
-                "media_area": area_media,
+                "media_10": area_media_10,
+                "std_10": area_std_10,
                 "n_respuestas": area_resp_count,
                 "n_evaluadores": n_evaluadores,
                 "n_critical": area_critical_count,
@@ -264,7 +306,8 @@ def compute_report_data(
             {
                 "Código": area_id,
                 "Área": area_nombre,
-                "Media": round(area_media, 2) if area_media is not None else None,
+                "Media (/10)": round(area_media_10, 2) if area_media_10 is not None else None,
+                "DT (/10)": round(area_std_10, 2) if area_std_10 is not None else None,
                 "Respuestas": area_resp_count,
                 "Evaluadores": n_evaluadores,
                 "Ítems críticos": area_critical_count,
@@ -290,41 +333,51 @@ def compute_report_data(
             }
         )
 
-    global_mean = statistics.mean(all_notas) if all_notas else None
+    global_mean_10 = statistics.mean(all_notas_10) if all_notas_10 else None
 
     return {
         "areas": area_blocks,
         "area_summary_rows": area_summary_rows,
         "critical_items": critical_items,
         "plan_accion": plan_accion_filtered,
-        "global_mean": global_mean,
+        "global_mean_10": global_mean_10,
         "total_respuestas": total_respuestas,
         "total_critical": len(critical_items),
     }
 
 
+def _color_for_score_10(score: float) -> str:
+    if score < 6.0:
+        return SDC_RED
+    if score < 7.5:
+        return SDC_AMBER_LIGHT
+    if score < 9.0:
+        return SDC_CELESTE
+    return SDC_NAVY
+
+
 def build_area_bar_chart(report_data: dict[str, Any]) -> go.Figure:
-    """Gráfico de barras horizontales con la nota media por área y referencia en 3.0."""
-    rows = [r for r in report_data["area_summary_rows"] if r["Media"] is not None]
+    """Gráfico 1: Barras horizontales ordenadas por rendimiento (escala 0–10)."""
+    rows = [r for r in report_data["area_summary_rows"] if r["Media (/10)"] is not None]
     fig = go.Figure()
 
     if not rows:
         fig.add_annotation(
-            text="Sin datos suficientes para graficar",
+            text="Sin evaluaciones registradas en este periodo",
             xref="paper",
             yref="paper",
             x=0.5,
             y=0.5,
             showarrow=False,
-            font=dict(size=14, color="#64748B"),
+            font=dict(size=13, color="#64748B", family="Plus Jakarta Sans"),
         )
-        fig.update_layout(height=280, paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF")
+        fig.update_layout(height=300, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         return fig
 
-    ordered = list(reversed(rows))
-    labels = [f"{r['Código']} · {r['Área']}" for r in ordered]
-    values = [float(r["Media"]) for r in ordered]
-    colors = [SDC_RED if v < CRITICAL_MEAN_THRESHOLD else SDC_BLUE for v in values]
+    sorted_rows = sorted(rows, key=lambda r: float(r["Media (/10)"]))
+    labels = [f"{r['Código']} · {r['Área']}" for r in sorted_rows]
+    values = [float(r["Media (/10)"]) for r in sorted_rows]
+    colors = [_color_for_score_10(v) for v in values]
 
     fig.add_trace(
         go.Bar(
@@ -332,62 +385,73 @@ def build_area_bar_chart(report_data: dict[str, Any]) -> go.Figure:
             y=labels,
             orientation="h",
             marker=dict(color=colors, line=dict(width=0)),
-            text=[f"{v:.2f}" for v in values],
+            text=[f"{v:.1f} / 10" for v in values],
             textposition="outside",
-            hovertemplate="<b>%{y}</b><br>Nota media: %{x:.2f} / 4.00<extra></extra>",
+            textfont=dict(size=11.5, color=SDC_NAVY, family="Plus Jakarta Sans"),
+            hovertemplate="<b>%{y}</b><br>Nota media: %{x:.2f} / 10<extra></extra>",
         )
     )
     fig.add_vline(
-        x=CRITICAL_MEAN_THRESHOLD,
-        line_dash="dash",
-        line_color=SDC_RED,
+        x=CRITICAL_MEAN_10,
+        line_dash="dot",
+        line_color=SDC_NAVY,
         line_width=1.8,
-        annotation_text="Umbral 3.0",
+        annotation_text="Estándar 7.5",
         annotation_position="top right",
-        annotation_font_color=SDC_RED,
+        annotation_font=dict(size=11, color=SDC_NAVY, family="Plus Jakarta Sans"),
     )
     fig.update_layout(
-        title=dict(text="Nota media por área", font=dict(size=15, color=SDC_NAVY)),
-        xaxis=dict(range=[0, 4.4], tickvals=[0, 1, 2, 3, 4], gridcolor="#E2E8F0", title="Media (1–4)"),
-        yaxis=dict(automargin=True),
-        height=max(300, 40 * len(rows) + 90),
-        margin=dict(l=12, r=24, t=48, b=36),
-        paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#FFFFFF",
+        title=dict(
+            text="Rendimiento por Área (sobre 10)",
+            font=dict(size=15, color=SDC_NAVY, family="Plus Jakarta Sans"),
+        ),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", color="#0F172A"),
+        xaxis=dict(
+            range=[0, 11.4],
+            tickvals=[0, 2.5, 5.0, 7.5, 10.0],
+            gridcolor="#E2E8F0",
+            zeroline=False,
+            title="Puntuación media (/ 10)",
+        ),
+        yaxis=dict(automargin=True, tickfont=dict(size=11.5)),
+        height=max(320, 40 * len(sorted_rows) + 95),
+        margin=dict(l=12, r=28, t=52, b=38),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False,
     )
     return fig
 
 
 def build_area_radar_chart(report_data: dict[str, Any]) -> go.Figure:
-    """Gráfico de radar comparativo entre áreas con referencia en 3.0."""
-    rows = [r for r in report_data["area_summary_rows"] if r["Media"] is not None]
+    """Gráfico 2: Perfil Equilibrado del Cuerpo Técnico (Radar 0–10)."""
+    rows = [r for r in report_data["area_summary_rows"] if r["Media (/10)"] is not None]
     fig = go.Figure()
 
     if len(rows) < 3:
         fig.add_annotation(
-            text="Se necesitan al menos 3 áreas evaluadas para el radar",
+            text="Se requieren al menos 3 áreas con respuestas para el perfil radar",
             xref="paper",
             yref="paper",
             x=0.5,
             y=0.5,
             showarrow=False,
-            font=dict(size=13, color="#64748B"),
+            font=dict(size=13, color="#64748B", family="Plus Jakarta Sans"),
         )
-        fig.update_layout(height=340, paper_bgcolor="#FFFFFF")
+        fig.update_layout(height=360, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         return fig
 
     theta = [r["Código"] for r in rows] + [rows[0]["Código"]]
-    values = [float(r["Media"]) for r in rows] + [float(rows[0]["Media"])]
-    ref_vals = [CRITICAL_MEAN_THRESHOLD] * len(theta)
+    values = [float(r["Media (/10)"]) for r in rows] + [float(rows[0]["Media (/10)"])]
+    ref_vals = [CRITICAL_MEAN_10] * len(theta)
 
     fig.add_trace(
         go.Scatterpolar(
             r=ref_vals,
             theta=theta,
             mode="lines",
-            name="Referencia (3.0)",
-            line=dict(color=SDC_RED, dash="dash", width=1.5),
+            name="Referencia 7.5 / 10",
+            line=dict(color=SDC_RED, dash="dot", width=1.6),
             hoverinfo="skip",
         )
     )
@@ -396,24 +460,163 @@ def build_area_radar_chart(report_data: dict[str, Any]) -> go.Figure:
             r=values,
             theta=theta,
             fill="toself",
-            fillcolor="rgba(0, 114, 206, 0.20)",
-            line=dict(color=SDC_BLUE, width=2.5),
-            marker=dict(size=6, color=SDC_NAVY),
-            name="Media área",
-            hovertemplate="<b>%{theta}</b><br>Media: %{r:.2f}<extra></extra>",
+            fillcolor="rgba(45, 169, 225, 0.25)",
+            line=dict(color=SDC_CELESTE, width=2.5),
+            marker=dict(size=7, color=SDC_NAVY),
+            name="Media del área",
+            hovertemplate="<b>%{theta}</b><br>Media: %{r:.2f} / 10<extra></extra>",
         )
     )
     fig.update_layout(
-        title=dict(text="Radar comparativo por área", font=dict(size=15, color=SDC_NAVY)),
-        polar=dict(
-            bgcolor="#F8FAFC",
-            radialaxis=dict(visible=True, range=[0, 4], tickvals=[1, 2, 3, 4], gridcolor="#CBD5E1"),
-            angularaxis=dict(gridcolor="#CBD5E1"),
+        title=dict(
+            text="Perfil Equilibrado del Cuerpo Técnico",
+            font=dict(size=15, color=SDC_NAVY, family="Plus Jakarta Sans"),
         ),
-        height=380,
-        margin=dict(l=36, r=36, t=54, b=36),
-        paper_bgcolor="#FFFFFF",
-        legend=dict(orientation="h", yanchor="bottom", y=-0.15, xanchor="center", x=0.5),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", color="#0F172A"),
+        polar=dict(
+            bgcolor="rgba(244, 247, 250, 0.55)",
+            radialaxis=dict(
+                visible=True,
+                range=[0, 10],
+                tickvals=[2.5, 5.0, 7.5, 10.0],
+                gridcolor="#CBD5E1",
+                tickfont=dict(size=10),
+            ),
+            angularaxis=dict(gridcolor="#CBD5E1", tickfont=dict(size=11.5, color=SDC_NAVY)),
+        ),
+        height=390,
+        margin=dict(l=38, r=38, t=56, b=42),
+        paper_bgcolor="rgba(0,0,0,0)",
+        legend=dict(orientation="h", yanchor="bottom", y=-0.16, xanchor="center", x=0.5),
+    )
+    return fig
+
+
+def build_consensus_scatter_chart(
+    report_data: dict[str, Any],
+    selected_area_id: str = "ALL",
+) -> go.Figure:
+    """Gráfico 3: Matriz de Consenso vs. Rendimiento (Media /10 vs. Desviación típica)."""
+    fig = go.Figure()
+    points: list[dict[str, Any]] = []
+
+    if selected_area_id == "ALL":
+        for area in report_data["areas"]:
+            if area["media_10"] is not None and area["std_10"] is not None:
+                points.append(
+                    {
+                        "label": area["area_id"],
+                        "full_name": f"{area['area_id']} · {area['area_nombre']}",
+                        "x": float(area["media_10"]),
+                        "y": float(area["std_10"]),
+                        "size": max(14, min(36, 10 + area["n_respuestas"])),
+                        "n": area["n_respuestas"],
+                    }
+                )
+        subtitle_scope = "por Áreas"
+    else:
+        for area in report_data["areas"]:
+            for it in area["items"]:
+                if it["media_10"] is not None and it["std_10"] is not None:
+                    points.append(
+                        {
+                            "label": it["item_id"],
+                            "full_name": f"{it['item_id']} · {it['texto'][:60]}",
+                            "x": float(it["media_10"]),
+                            "y": float(it["std_10"]),
+                            "size": max(14, min(34, 10 + it["n"] * 2)),
+                            "n": it["n"],
+                        }
+                    )
+        subtitle_scope = f"por Ítems ({selected_area_id})"
+
+    if not points:
+        fig.add_annotation(
+            text="Sin datos suficientes para analizar consenso y rendimiento",
+            xref="paper",
+            yref="paper",
+            x=0.5,
+            y=0.5,
+            showarrow=False,
+            font=dict(size=13, color="#64748B", family="Plus Jakarta Sans"),
+        )
+        fig.update_layout(height=340, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        return fig
+
+    y_max = max(4.2, max(p["y"] for p in points) + 0.6)
+
+    # Cuadrantes sutiles
+    fig.add_shape(
+        type="rect", x0=CRITICAL_MEAN_10, x1=10.3, y0=0, y1=CRITICAL_STD_10,
+        fillcolor="rgba(45, 169, 225, 0.08)", line_width=0, layer="below",
+    )
+    fig.add_shape(
+        type="rect", x0=0, x1=CRITICAL_MEAN_10, y0=CRITICAL_STD_10, y1=y_max,
+        fillcolor="rgba(224, 30, 38, 0.07)", line_width=0, layer="below",
+    )
+    fig.add_vline(x=CRITICAL_MEAN_10, line_dash="dot", line_color="#94A3B8", line_width=1.4)
+    fig.add_hline(y=CRITICAL_STD_10, line_dash="dot", line_color="#94A3B8", line_width=1.4)
+
+    colors = [
+        SDC_RED if (p["x"] < CRITICAL_MEAN_10 or p["y"] >= CRITICAL_STD_10) else SDC_CELESTE
+        for p in points
+    ]
+
+    fig.add_trace(
+        go.Scatter(
+            x=[p["x"] for p in points],
+            y=[p["y"] for p in points],
+            mode="markers+text",
+            text=[p["label"] for p in points],
+            textposition="top center",
+            textfont=dict(size=10.5, color=SDC_NAVY, family="Plus Jakarta Sans"),
+            marker=dict(
+                size=[p["size"] for p in points],
+                color=colors,
+                opacity=0.88,
+                line=dict(color=SDC_NAVY, width=1.2),
+            ),
+            customdata=[[p["full_name"], p["n"]] for p in points],
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "Media: %{x:.2f} / 10<br>"
+                "Discrepancia (DT): %{y:.2f}<br>"
+                "Respuestas: %{customdata[1]}<extra></extra>"
+            ),
+        )
+    )
+
+    fig.add_annotation(
+        x=9.8, y=0.25, text="Fortaleza con consenso", showarrow=False,
+        xanchor="right", font=dict(size=10.5, color="#0369A1"),
+    )
+    fig.add_annotation(
+        x=0.4, y=y_max - 0.25, text="Riesgo crítico + Discrepancia", showarrow=False,
+        xanchor="left", font=dict(size=10.5, color=SDC_RED),
+    )
+
+    fig.update_layout(
+        title=dict(
+            text=f"Matriz de Consenso vs. Rendimiento ({subtitle_scope})",
+            font=dict(size=15, color=SDC_NAVY, family="Plus Jakarta Sans"),
+        ),
+        font=dict(family="Plus Jakarta Sans, Inter, sans-serif", color="#0F172A"),
+        xaxis=dict(
+            range=[0, 10.4],
+            tickvals=[0, 2.5, 5.0, 7.5, 10.0],
+            gridcolor="#E2E8F0",
+            title="Nota media (/ 10)",
+        ),
+        yaxis=dict(
+            range=[-0.1, y_max],
+            gridcolor="#E2E8F0",
+            title="Discrepancia interna (Desviación típica)",
+        ),
+        height=390,
+        margin=dict(l=16, r=20, t=54, b=42),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        showlegend=False,
     )
     return fig
 
@@ -422,30 +625,32 @@ def generate_html_report(
     report_data: dict[str, Any],
     anonymous: bool,
     filter_label: str,
-    titulo_evaluacion: str = "Autoevaluación del Cuerpo Técnico",
+    titulo_evaluacion: str = "Evaluación del Cuerpo Técnico",
+    ciclo: str = "",
     escudo_b64: str | None = None,
 ) -> str:
-    """Genera informe HTML corporativo SD Compostela listo para imprimir/PDF, escapado contra XSS."""
+    """Genera informe HTML editorial SD Compostela sobre 10, cero emojis y @media print."""
     generated_at = datetime.now().strftime("%d/%m/%Y %H:%M")
     mode_label = "Modo anónimo (identidades ocultas)" if anonymous else "Modo nominal"
+    ciclo_label = ciclo or "Periodo activo"
 
     if escudo_b64:
         logo_html = (
-            f'<img src="data:image/png;base64,{escudo_b64}" alt="Escudo SD Compostela" '
-            f'style="width:58px;height:58px;object-fit:contain;flex-shrink:0;" />'
+            f'<img src="data:image/png;base64,{escudo_b64}" alt="SD Compostela" '
+            f'style="width:62px;height:62px;object-fit:contain;flex-shrink:0;" />'
         )
     else:
         logo_html = (
-            '<div style="width:54px;height:54px;border-radius:50%;background:#FFFFFF;color:#0B2545;'
+            '<div style="width:56px;height:56px;border-radius:50%;background:#FFFFFF;color:#0B2239;'
             'display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;">SDC</div>'
         )
 
     summary_rows_html = []
     for row in report_data["area_summary_rows"]:
-        media = row["Media"]
-        media_str = _fmt_num(media)
-        pct = min(100, max(0, round((media / 4.0) * 100))) if media is not None else 0
-        bar_color = SDC_RED if (media is not None and media < CRITICAL_MEAN_THRESHOLD) else SDC_BLUE
+        media = row["Media (/10)"]
+        media_str = _fmt_10(media)
+        pct = min(100, max(0, round((media / 10.0) * 100))) if media is not None else 0
+        bar_color = _color_for_score_10(media) if media is not None else "#CBD5E1"
         crit = row["Ítems críticos"]
         crit_badge = (
             f'<span class="badge badge-alert">{_esc(crit)}</span>'
@@ -462,7 +667,8 @@ def generate_html_report(
             f"<td><strong>{_esc(row['Código'])}</strong></td>"
             f"<td>{_esc(row['Área'])}</td>"
             f"<td>{bar_html}</td>"
-            f"<td class='num'><strong>{_esc(media_str)}</strong></td>"
+            f"<td class='num'><strong>{_esc(media_str)} / 10</strong></td>"
+            f"<td class='num'>{_esc(_fmt_10(row['DT (/10)']))}</td>"
             f"<td class='num'>{_esc(row['Respuestas'])}</td>"
             f"<td class='num'>{_esc(row['Evaluadores'])}</td>"
             f"<td class='num'>{crit_badge}</td>"
@@ -475,17 +681,18 @@ def generate_html_report(
             reasons = " · ".join(item["alert_reasons"])
             crit_cards.append(
                 "<div class='alert-card'>"
-                f"<div class='alert-head'><strong>{_esc(item['item_id'])}</strong> · {_esc(item['area_nombre'])}"
+                f"<div class='alert-head'><span class='material-symbols-rounded' style='font-size:16px;color:#E01E26;vertical-align:middle;'>warning</span> "
+                f"<strong>{_esc(item['item_id'])}</strong> · {_esc(item['area_nombre'])}"
                 f" <span class='badge badge-alert'>{_esc(reasons)}</span></div>"
                 f"<div class='alert-text'>{_esc(item['texto'])}</div>"
-                f"<div class='alert-meta'>Media: <strong>{_esc(_fmt_num(item['media']))}</strong>"
-                f" | DT: <strong>{_esc(_fmt_num(item['std']))}</strong>"
+                f"<div class='alert-meta'>Media: <strong>{_esc(_fmt_10(item['media_10']))} / 10</strong>"
+                f" | Discrepancia (DT): <strong>{_esc(_fmt_10(item['std_10']))}</strong>"
                 f" | N: <strong>{_esc(item['n'])}</strong></div>"
                 "</div>"
             )
         alerts_section_html = (
             "<section class='section'>"
-            "<h2>Alertas Críticas (media &lt; 3.0 o desviación típica ≥ 0.8)</h2>"
+            "<h2>Alertas Críticas (Media &lt; 7.5 / 10 o Discrepancia &ge; 2.0)</h2>"
             + "".join(crit_cards)
             + "</section>"
         )
@@ -493,7 +700,7 @@ def generate_html_report(
         alerts_section_html = (
             "<section class='section'>"
             "<h2>Alertas Críticas</h2>"
-            "<p class='muted'>No se detectaron ítems críticos para los filtros seleccionados.</p>"
+            "<p class='muted'>No se detectaron puntos críticos bajo los umbrales establecidos.</p>"
             "</section>"
         )
 
@@ -503,7 +710,11 @@ def generate_html_report(
         motivos_blocks = []
 
         for item in area["items"]:
-            minmax = f"{item['min_nota']} / {item['max_nota']}" if item["min_nota"] is not None else "—"
+            minmax = (
+                f"{_fmt_10(item['min_10'], 1)} / {_fmt_10(item['max_10'], 1)}"
+                if item["min_10"] is not None
+                else "—"
+            )
             kpi_text = ""
             if item["kpi_label"]:
                 kpi_val = item["valor_kpi"] if item["valor_kpi"] else "Sin registrar"
@@ -515,16 +726,16 @@ def generate_html_report(
             alert_cell = (
                 f"<span class='badge badge-alert'>{_esc(' / '.join(item['alert_reasons']))}</span>"
                 if item["is_critical"]
-                else "<span class='badge badge-ok'>OK</span>"
+                else "<span class='badge badge-ok'>Correcto</span>"
             )
 
             item_rows.append(
                 "<tr>"
                 f"<td><strong>{_esc(item['item_id'])}</strong></td>"
                 f"<td>{_esc(item['texto'])}{kpi_text}</td>"
-                f"<td class='num'><strong>{_esc(_fmt_num(item['media']))}</strong></td>"
+                f"<td class='num'><strong>{_esc(_fmt_10(item['media_10']))}</strong></td>"
                 f"<td class='num'>{_esc(minmax)}</td>"
-                f"<td class='num'>{_esc(_fmt_num(item['std']))}</td>"
+                f"<td class='num'>{_esc(_fmt_10(item['std_10']))}</td>"
                 f"<td class='num'>{_esc(item['n'])}</td>"
                 f"<td>{alert_cell}</td>"
                 "</tr>"
@@ -536,7 +747,7 @@ def generate_html_report(
                     autor = "Evaluador anónimo" if anonymous else m["miembro"]
                     motivo_entries.append(
                         "<li>"
-                        f"<span class='nota-pill'>Nota {_esc(m['nota'])} ({_esc(m['escala_label'])})</span> "
+                        f"<span class='nota-pill'>{_esc(_fmt_10(m['nota_10'], 1))} / 10 ({_esc(m['escala_label'])})</span> "
                         f"<strong>{_esc(autor)}:</strong> "
                         f"<span class='pre'>{_esc(m['motivo'])}</span>"
                         "</li>"
@@ -549,9 +760,9 @@ def generate_html_report(
                 )
 
         if motivos_blocks:
-            motivos_html = f"<h3>Motivos registrados (nota &lt; 4)</h3>{''.join(motivos_blocks)}"
+            motivos_html = f"<h3>Observaciones registradas (puntuación inferior a 10)</h3>{''.join(motivos_blocks)}"
         else:
-            motivos_html = "<h3>Motivos registrados (nota &lt; 4)</h3><p class='muted'>Sin motivos con nota inferior a 4.</p>"
+            motivos_html = "<h3>Observaciones registradas</h3><p class='muted'>Sin observaciones de mejora en esta área.</p>"
 
         if area["resumenes"]:
             deb_cards = []
@@ -585,25 +796,25 @@ def generate_html_report(
                 "</div>"
             )
         else:
-            resumen_html = "<p class='muted'>Sin resúmenes cualitativos registrados en esta área.</p>"
+            resumen_html = "<p class='muted'>Sin síntesis cualitativas registradas en esta área.</p>"
 
         areas_sections_html.append(
             "<section class='area-section'>"
             "<div class='area-header'>"
             f"<h2>{_esc(area['area_id'])} · {_esc(area['area_nombre'])}</h2>"
-            f"<div class='area-meta'>Media: <strong>{_esc(_fmt_num(area['media_area']))}</strong> · "
+            f"<div class='area-meta'>Media: <strong>{_esc(_fmt_10(area['media_10']))} / 10</strong> · "
             f"Respuestas: <strong>{_esc(area['n_respuestas'])}</strong> · "
             f"Evaluadores: <strong>{_esc(area['n_evaluadores'])}</strong></div>"
             "</div>"
             "<table>"
             "<thead><tr>"
             "<th style='width:9%'>Cód.</th>"
-            "<th style='width:48%'>Ítem y KPI objetivo</th>"
-            "<th style='width:8%' class='num'>Media</th>"
-            "<th style='width:10%' class='num'>Mín/Máx</th>"
+            "<th style='width:46%'>Afirmación y KPI objetivo</th>"
+            "<th style='width:9%' class='num'>Media (/10)</th>"
+            "<th style='width:11%' class='num'>Mín/Máx</th>"
             "<th style='width:8%' class='num'>DT</th>"
-            "<th style='width:6%' class='num'>N</th>"
-            "<th style='width:11%'>Estado</th>"
+            "<th style='width:5%' class='num'>N</th>"
+            "<th style='width:12%'>Estado</th>"
             "</tr></thead>"
             f"<tbody>{''.join(item_rows)}</tbody>"
             "</table>"
@@ -617,7 +828,11 @@ def generate_html_report(
         plan_rows = []
         for p in plan_items:
             estado = p["estado"]
-            estado_cls = "badge-ok" if estado == "Completado" else ("badge-blue" if estado == "En curso" else "badge-alert")
+            estado_cls = (
+                "badge-ok"
+                if estado == "Completado"
+                else ("badge-blue" if estado == "En curso" else "badge-alert")
+            )
             plan_rows.append(
                 "<tr>"
                 f"<td><strong>{_esc(p['area_id'] or 'General')}</strong></td>"
@@ -648,7 +863,7 @@ def generate_html_report(
         plan_html = (
             "<section class='area-section'>"
             "<h2>Plan de Acción (Acuerdos de Reunión)</h2>"
-            "<p class='muted'>Sin acuerdos registrados para este filtro.</p>"
+            "<p class='muted'>Sin acuerdos registrados para este ámbito.</p>"
             "</section>"
         )
 
@@ -658,23 +873,28 @@ def generate_html_report(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SD Compostela · {_esc(titulo_evaluacion)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..600,0..1,-50..200" rel="stylesheet" />
   <style>
     :root {{
-      --navy: #0B2545;
-      --blue: #0072CE;
-      --red: #C8102E;
+      --navy: #0B2239;
+      --blue: #2DA9E1;
+      --red: #E01E26;
+      --gold: #F2C21A;
       --ink: #0F172A;
-      --muted: #475569;
+      --muted: #64748B;
       --line: #CBD5E1;
-      --bg-soft: #F4F7FB;
-      --alert-bg: #FFF5F6;
+      --bg-soft: #F4F7FA;
+      --alert-bg: #FEF2F2;
       --alert-line: #FECACA;
       --ok-bg: #ECFDF5;
       --ok-ink: #065F46;
     }}
     * {{ box-sizing: border-box; }}
     body {{
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       color: var(--ink);
       background: #FFFFFF;
       margin: 0;
@@ -682,26 +902,43 @@ def generate_html_report(
       line-height: 1.45;
       font-size: 12.5px;
     }}
+    .material-symbols-rounded {{
+      font-family: 'Material Symbols Rounded';
+      font-weight: 500;
+      font-style: normal;
+      display: inline-block;
+      line-height: 1;
+    }}
     .container {{ max-width: 1080px; margin: 0 auto; }}
     header.club-header {{
-      background: linear-gradient(125deg, var(--navy) 0%, var(--blue) 100%);
+      background: linear-gradient(125deg, #0B2239 0%, #143554 55%, #1B6DA8 100%);
       color: #FFFFFF;
       border-radius: 12px;
-      padding: 18px 22px;
+      border-bottom: 4px solid var(--blue);
+      padding: 20px 24px;
       margin-bottom: 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 14px;
+      position: relative;
+      overflow: hidden;
     }}
-    .club-left {{ display: flex; align-items: center; gap: 14px; }}
-    .club-kicker {{ font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; font-weight: 700; }}
-    h1 {{ margin: 2px 0 4px 0; font-size: 20px; color: #FFFFFF; }}
+    header.club-header::before {{
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--gold) 0%, var(--blue) 50%, transparent 100%);
+    }}
+    .club-left {{ display: flex; align-items: center; gap: 15px; }}
+    .club-kicker {{ font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #93D5F6; font-weight: 700; }}
+    h1 {{ margin: 2px 0 4px 0; font-size: 20px; color: #FFFFFF; font-weight: 800; }}
     .meta-line {{ color: rgba(255,255,255,0.9); font-size: 12px; }}
     .meta-right {{ text-align: right; font-size: 11.5px; color: rgba(255,255,255,0.9); }}
-    h2 {{ font-size: 15.5px; color: var(--navy); margin: 16px 0 10px 0; break-after: avoid; border-left: 4px solid var(--blue); padding-left: 8px; }}
-    h3 {{ font-size: 13px; color: var(--ink); margin: 12px 0 7px 0; break-after: avoid; }}
+    h2 {{ font-size: 15.5px; color: var(--navy); margin: 16px 0 10px 0; break-after: avoid; border-left: 4px solid var(--blue); padding-left: 9px; font-weight: 800; }}
+    h3 {{ font-size: 13px; color: var(--ink); margin: 12px 0 7px 0; break-after: avoid; font-weight: 700; }}
     .kpis-bar {{
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -711,18 +948,18 @@ def generate_html_report(
     .kpi-card {{
       background: var(--bg-soft);
       border: 1px solid var(--line);
-      border-left: 4px solid var(--blue);
-      border-radius: 8px;
-      padding: 10px 14px;
+      border-top: 3px solid var(--blue);
+      border-radius: 10px;
+      padding: 11px 14px;
       break-inside: avoid;
     }}
-    .kpi-card.is-red {{ border-left-color: var(--red); }}
+    .kpi-card.is-red {{ border-top-color: var(--red); }}
     .kpi-card .label {{ font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.03em; }}
-    .kpi-card .value {{ font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 3px; }}
-    table {{ width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11.8px; }}
+    .kpi-card .value {{ font-size: 21px; font-weight: 800; color: var(--navy); margin-top: 3px; }}
+    table {{ width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11.7px; }}
     thead {{ display: table-header-group; }}
     th, td {{ border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }}
-    th {{ background: var(--bg-soft); font-weight: 700; color: var(--navy); }}
+    th {{ background: var(--navy); color: #FFFFFF; font-weight: 700; }}
     tr {{ break-inside: avoid; }}
     .num {{ text-align: right; white-space: nowrap; }}
     .bar-track {{ width: 100%; height: 9px; background: #E2E8F0; border-radius: 999px; overflow: hidden; margin-top: 4px; }}
@@ -730,7 +967,7 @@ def generate_html_report(
     .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }}
     .badge-alert {{ background: var(--alert-bg); color: var(--red); border: 1px solid var(--alert-line); }}
     .badge-ok {{ background: var(--ok-bg); color: var(--ok-ink); }}
-    .badge-blue {{ background: #EFF6FF; color: var(--blue); border: 1px solid #BFDBFE; }}
+    .badge-blue {{ background: #EBF7FD; color: var(--navy); border: 1px solid #BAE6FD; }}
     .alert-card {{
       background: var(--alert-bg);
       border: 1px solid var(--alert-line);
@@ -758,7 +995,7 @@ def generate_html_report(
     .motivo-title {{ font-weight: 700; margin-bottom: 5px; font-size: 11.8px; color: var(--navy); }}
     .motivo-box ul {{ margin: 0; padding-left: 18px; }}
     .motivo-box li {{ margin-bottom: 4px; }}
-    .nota-pill {{ display: inline-block; background: #DBEAFE; color: var(--navy); border-radius: 4px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; }}
+    .nota-pill {{ display: inline-block; background: #EBF7FD; color: var(--navy); border: 1px solid #BAE6FD; border-radius: 4px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; }}
     .two-cols {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }}
     .text-card {{ border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #FFFFFF; break-inside: avoid; }}
     .card-author {{ font-weight: 700; font-size: 11px; color: var(--blue); margin-bottom: 3px; }}
@@ -783,21 +1020,21 @@ def generate_html_report(
       <div class="club-left">
         {logo_html}
         <div>
-          <div class="club-kicker">SD Compostela · Informe Ejecutivo</div>
+          <div class="club-kicker">SD Compostela · Dirección Deportiva</div>
           <h1>{_esc(titulo_evaluacion)}</h1>
-          <div class="meta-line">Ámbito: <strong>{_esc(filter_label)}</strong> · {_esc(mode_label)}</div>
+          <div class="meta-line">Periodo: <strong>{_esc(ciclo_label)}</strong> · Ámbito: <strong>{_esc(filter_label)}</strong> · {_esc(mode_label)}</div>
         </div>
       </div>
       <div class="meta-right">
         <div>Generado: <strong>{_esc(generated_at)}</strong></div>
-        <div>Escala: 1 Deficiente · 4 Excelente</div>
+        <div>Escala ejecutiva sobre 10</div>
       </div>
     </header>
 
     <div class="kpis-bar">
       <div class="kpi-card">
         <div class="label">Nota media global</div>
-        <div class="value">{_esc(_fmt_num(report_data['global_mean']))} / 4.00</div>
+        <div class="value">{_esc(_fmt_10(report_data['global_mean_10']))} / 10</div>
       </div>
       <div class="kpi-card">
         <div class="label">Respuestas recibidas</div>
@@ -814,12 +1051,13 @@ def generate_html_report(
       <table>
         <thead>
           <tr>
-            <th style="width:9%">Cód.</th>
-            <th style="width:34%">Área</th>
-            <th style="width:21%">Nivel (0–4)</th>
-            <th style="width:8%" class="num">Media</th>
-            <th style="width:10%" class="num">Respuestas</th>
-            <th style="width:10%" class="num">Evaluadores</th>
+            <th style="width:8%">Cód.</th>
+            <th style="width:32%">Área</th>
+            <th style="width:20%">Nivel (0–10)</th>
+            <th style="width:10%" class="num">Media</th>
+            <th style="width:7%" class="num">DT</th>
+            <th style="width:8%" class="num">Resp.</th>
+            <th style="width:7%" class="num">Eval.</th>
             <th style="width:8%" class="num">Críticos</th>
           </tr>
         </thead>
@@ -842,7 +1080,7 @@ def generate_raw_csv(
     selected_area_id: str = "ALL",
     anonymous: bool = False,
 ) -> bytes:
-    """Exporta los datos brutos en CSV UTF-8 con BOM compatible con Excel."""
+    """Exporta los datos brutos en CSV UTF-8 con BOM e incluye ciclo y nota sobre 10."""
     escala = cuestionario["escala"]
     areas_by_id = cuestionario["areas_by_id"]
     items_by_id = cuestionario["items_by_id"]
@@ -860,12 +1098,14 @@ def generate_raw_csv(
     writer = csv.writer(buffer)
     writer.writerow(
         [
+            "ciclo",
             "area_id",
             "area_nombre",
             "item_id",
             "item_texto",
             "miembro",
-            "nota",
+            "nota_1_4",
+            "nota_sobre_10",
             "escala",
             "motivo",
             "kpi_label",
@@ -886,6 +1126,7 @@ def generate_raw_csv(
         miembro_real = str(row.get("miembro", ""))
         nota = row.get("nota")
         nota_int = int(nota) if nota is not None else None
+        nota_10 = f"{to_scale_10(nota_int):.2f}" if nota_int is not None else ""
 
         area_obj = areas_by_id.get(area_id, {})
         item_obj = items_by_id.get(item_id, {})
@@ -894,12 +1135,14 @@ def generate_raw_csv(
 
         writer.writerow(
             [
+                str(row.get("ciclo") or admin_data.get("ciclo", "")),
                 area_id,
                 area_obj.get("nombre", ""),
                 item_id,
                 item_obj.get("texto", ""),
                 "Anónimo" if anonymous else miembro_real,
                 nota_int if nota_int is not None else "",
+                nota_10,
                 escala.get(nota_int, "") if nota_int is not None else "",
                 str(row.get("motivo") or "").strip(),
                 item_obj.get("kpi_label") or "",
