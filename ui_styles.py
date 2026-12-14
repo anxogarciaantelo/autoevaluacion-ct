@@ -1,4 +1,4 @@
-"""Sistema visual premium SD Compostela: tipografía, Material Icons, CSS y componentes."""
+"""Sistema visual premium SD Compostela: consola oscura, tarjetas elevadas y tablas HTML."""
 
 from __future__ import annotations
 
@@ -235,7 +235,7 @@ def inject_login_styles() -> None:
 
 
 def inject_global_styles() -> None:
-    """Inyecta el sistema visual SaaS deportivo para las vistas autenticadas."""
+    """Inyecta el sistema visual completo: sidebar oscuro, tarjetas elevadas y tablas HTML."""
     st.markdown(
         f"""
         <style>
@@ -247,7 +247,6 @@ def inject_global_styles() -> None:
               display: none !important;
             }}
           }}
-
           @media (max-width: 768px) {{
             header[data-testid="stHeader"] {{
               background: transparent !important;
@@ -262,32 +261,182 @@ def inject_global_styles() -> None:
             max-width: 100%;
           }}
 
+          /* ============================================================
+             1. SIDEBAR CONSOLA OSCURA DEPORTIVA (ACOTADO AL SIDEBAR)
+             ============================================================ */
           section[data-testid="stSidebar"] {{
-            background-color: #FFFFFF;
-            border-right: 1px solid #E2E8F0;
+            background: linear-gradient(180deg, #0B2239 0%, #08192B 100%);
+            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            color: #FFFFFF;
+          }}
+          section[data-testid="stSidebar"] p,
+          section[data-testid="stSidebar"] span,
+          section[data-testid="stSidebar"] label,
+          section[data-testid="stSidebar"] div[data-testid="stMarkdownContainer"] {{
+            color: #E2E8F0;
+          }}
+          section[data-testid="stSidebar"] hr {{
+            border-color: rgba(255, 255, 255, 0.12) !important;
+            margin: 0.75rem 0;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stSelectbox"] label,
+          section[data-testid="stSidebar"] [data-testid="stTextInput"] label {{
+            color: #94A3B8 !important;
+            font-size: 0.76rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+          }}
+          section[data-testid="stSidebar"] [data-baseweb="select"] > div {{
+            background-color: #132E4A !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            color: #FFFFFF !important;
+            border-radius: 10px !important;
+          }}
+          section[data-testid="stSidebar"] [data-baseweb="select"] svg {{
+            fill: #93D5F6 !important;
+          }}
+          section[data-testid="stSidebar"] [data-baseweb="input"] {{
+            background-color: #132E4A !important;
+            border: 1px solid rgba(255, 255, 255, 0.18) !important;
+            border-radius: 10px !important;
+          }}
+          section[data-testid="stSidebar"] [data-baseweb="input"] input {{
+            color: #FFFFFF !important;
+          }}
+          section[data-testid="stSidebar"] details {{
+            background: rgba(255, 255, 255, 0.04) !important;
+            border: 1px solid rgba(255, 255, 255, 0.12) !important;
+            border-radius: 10px !important;
+          }}
+          section[data-testid="stSidebar"] details summary {{
+            color: #E2E8F0 !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stProgressBar"] > div > div {{
+            background-color: rgba(255, 255, 255, 0.14) !important;
+          }}
+          section[data-testid="stSidebar"] [data-testid="stProgressBar"] > div > div > div {{
+            background-color: #2DA9E1 !important;
           }}
 
-          /* Botón primario celeste */
-          .stButton > button[kind="primary"],
-          .stDownloadButton > button[kind="primary"],
-          .stFormSubmitButton > button[kind="primary"] {{
+          /* Botones de navegación en sidebar (.st-key-sidebar_nav) */
+          .st-key-sidebar_nav {{
+            gap: 0.28rem !important;
+          }}
+          .st-key-sidebar_nav .stButton > button {{
+            justify-content: flex-start !important;
+            text-align: left !important;
+            border-radius: 10px !important;
+            padding: 0.52rem 0.72rem !important;
+            font-size: 0.86rem !important;
+            min-height: 2.35rem !important;
+            box-shadow: none !important;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+          }}
+          .st-key-sidebar_nav .stButton > button p,
+          .st-key-sidebar_nav .stButton > button span {{
+            text-align: left !important;
+          }}
+          .st-key-sidebar_nav .stButton > button[kind="secondary"] {{
+            background: transparent !important;
+            color: #CBD5E1 !important;
+            border: none !important;
+            border-left: 3px solid transparent !important;
+            font-weight: 500 !important;
+          }}
+          .st-key-sidebar_nav .stButton > button[kind="secondary"]:hover {{
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: #FFFFFF !important;
+          }}
+          .st-key-sidebar_nav .stButton > button[kind="primary"] {{
+            background: rgba(45, 169, 225, 0.22) !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-left: 3px solid #2DA9E1 !important;
+            font-weight: 700 !important;
+          }}
+          .st-key-sidebar_nav .stButton > button[kind="primary"]:hover {{
+            background: rgba(45, 169, 225, 0.30) !important;
+          }}
+
+          /* Botones de pie del sidebar (.st-key-sidebar_footer) */
+          .st-key-sidebar_footer .stButton > button {{
+            background: rgba(255, 255, 255, 0.06) !important;
+            color: #E2E8F0 !important;
+            border: 1px solid rgba(255, 255, 255, 0.14) !important;
+            border-radius: 10px !important;
+            font-size: 0.84rem !important;
+            font-weight: 600 !important;
+          }}
+          .st-key-sidebar_footer .stButton > button:hover {{
+            background: rgba(255, 255, 255, 0.12) !important;
+            color: #FFFFFF !important;
+            border-color: rgba(45, 169, 225, 0.5) !important;
+          }}
+
+          .sdc-sidebar-brand {{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 4px 4px 12px 4px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            margin-bottom: 10px;
+          }}
+          .sdc-sidebar-name {{
+            font-weight: 800;
+            font-size: 0.96rem;
+            color: #FFFFFF;
+            line-height: 1.2;
+          }}
+          .sdc-sidebar-role {{
+            font-size: 0.74rem;
+            color: #67C5F0;
+            font-weight: 700;
+            margin-top: 2px;
+          }}
+          .sdc-sidebar-legend {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.73rem;
+            color: #94A3B8;
+            padding: 6px 4px 2px 4px;
+          }}
+          .sdc-sidebar-legend span {{
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+          }}
+
+          /* ============================================================
+             2. BOTONES PRINCIPALES Y TARJETAS ELEVADAS UNIFICADAS
+             ============================================================ */
+          section.main .stButton > button[kind="primary"],
+          section.main .stDownloadButton > button[kind="primary"],
+          section.main .stFormSubmitButton > button[kind="primary"] {{
             background-color: #2DA9E1;
             border-color: #2DA9E1;
             color: #FFFFFF;
             font-weight: 600;
             border-radius: 10px;
           }}
-          .stButton > button[kind="primary"]:hover,
-          .stDownloadButton > button[kind="primary"]:hover,
-          .stFormSubmitButton > button[kind="primary"]:hover {{
+          section.main .stButton > button[kind="primary"]:hover,
+          section.main .stDownloadButton > button[kind="primary"]:hover,
+          section.main .stFormSubmitButton > button[kind="primary"]:hover {{
             background-color: #1C8EC4;
             border-color: #1C8EC4;
           }}
-
-          .stButton > button,
-          .stDownloadButton > button {{
+          section.main .stButton > button,
+          section.main .stDownloadButton > button {{
             border-radius: 10px;
             font-weight: 600;
+          }}
+
+          div[data-testid="stVerticalBlockBorderWrapper"] {{
+            background: #FFFFFF;
+            border-radius: 14px !important;
+            border: 1px solid #E2E8F0 !important;
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 12px rgba(11, 34, 57, 0.03) !important;
           }}
 
           /* Banner institucional superior */
@@ -302,16 +451,14 @@ def inject_global_styles() -> None:
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            box-shadow: 0 8px 24px rgba(11, 34, 57, 0.14);
+            box-shadow: 0 8px 24px rgba(11, 34, 57, 0.12);
             position: relative;
             overflow: hidden;
           }}
           .sdc-banner::after {{
             content: "";
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
+            top: 0; left: 0; right: 0;
             height: 2px;
             background: linear-gradient(90deg, #F2C21A 0%, #2DA9E1 45%, transparent 100%);
           }}
@@ -329,7 +476,7 @@ def inject_global_styles() -> None:
             color: #93D5F6;
           }}
           .sdc-banner-title {{
-            font-size: 1.22rem;
+            font-size: 1.2rem;
             font-weight: 800;
             color: #FFFFFF;
             line-height: 1.25;
@@ -359,40 +506,20 @@ def inject_global_styles() -> None:
             font-weight: 700;
             white-space: nowrap;
           }}
-          .sdc-pill-celeste {{
-            background: rgba(45, 169, 225, 0.22);
-            border: 1px solid rgba(45, 169, 225, 0.55);
-            color: #FFFFFF;
-          }}
-          .sdc-pill-green {{
-            background: #ECFDF5;
-            border: 1px solid #A7F3D0;
-            color: #065F46;
-          }}
-          .sdc-pill-amber {{
-            background: #FFFBEB;
-            border: 1px solid #FDE68A;
-            color: #92400E;
-          }}
-          .sdc-pill-red {{
-            background: #E01E26;
-            border: 1px solid #B91C1C;
-            color: #FFFFFF;
-          }}
-          .sdc-pill-slate {{
-            background: #F1F5F9;
-            border: 1px solid #CBD5E1;
-            color: #334155;
-          }}
+          .sdc-pill-celeste {{ background: rgba(45, 169, 225, 0.22); border: 1px solid rgba(45, 169, 225, 0.55); color: #FFFFFF; }}
+          .sdc-pill-green {{ background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }}
+          .sdc-pill-amber {{ background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }}
+          .sdc-pill-red {{ background: #E01E26; border: 1px solid #B91C1C; color: #FFFFFF; }}
+          .sdc-pill-slate {{ background: #F1F5F9; border: 1px solid #CBD5E1; color: #334155; }}
 
-          /* Tarjetas KPI */
+          /* Tarjetas KPI elevadas */
           .sdc-kpi-card {{
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-top: 3px solid #2DA9E1;
-            border-radius: 12px;
-            padding: 15px 16px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 12px rgba(11, 34, 57, 0.03);
             margin-bottom: 0.85rem;
           }}
           .sdc-kpi-card.accent-navy {{ border-top-color: #0B2239; }}
@@ -411,45 +538,63 @@ def inject_global_styles() -> None:
             color: #64748B;
           }}
           .sdc-kpi-icon {{
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
             background: #EBF7FD;
             color: #2DA9E1;
             display: inline-flex;
             align-items: center;
             justify-content: center;
           }}
-          .sdc-kpi-card.accent-red .sdc-kpi-icon {{
-            background: #FEF2F2;
-            color: #E01E26;
-          }}
-          .sdc-kpi-card.accent-navy .sdc-kpi-icon {{
-            background: #EFF3F8;
-            color: #0B2239;
+          .sdc-kpi-card.accent-red .sdc-kpi-icon {{ background: #FEF2F2; color: #E01E26; }}
+          .sdc-kpi-card.accent-navy .sdc-kpi-icon {{ background: #EFF3F8; color: #0B2239; }}
+          .sdc-kpi-value-row {{
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 6px;
           }}
           .sdc-kpi-value {{
             font-size: 1.65rem;
             font-weight: 800;
             color: #0B2239;
-            margin-top: 6px;
             line-height: 1.15;
+            font-variant-numeric: tabular-nums;
           }}
           .sdc-kpi-sub {{
             font-size: 0.78rem;
             color: #64748B;
-            margin-top: 4px;
+            margin-top: 5px;
           }}
 
-          /* Tarjetas Streamlit */
-          div[data-testid="stVerticalBlockBorderWrapper"] {{
+          /* Empty states */
+          .sdc-empty-state {{
             background: #FFFFFF;
-            border-radius: 12px !important;
-            border: 1px solid #E2E8F0 !important;
-            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            padding: 34px 24px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 12px rgba(11, 34, 57, 0.03);
+            margin: 0.6rem 0;
+          }}
+          .sdc-empty-title {{
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #0B2239;
+            margin-top: 10px;
+          }}
+          .sdc-empty-sub {{
+            font-size: 0.86rem;
+            color: #64748B;
+            margin-top: 4px;
+            max-width: 480px;
+            margin-left: auto;
+            margin-right: auto;
           }}
 
-          /* Tarjeta ítem evaluación (2 columnas) */
+          /* Tarjetas de evaluación CT */
           .sdc-q-num {{
             display: inline-flex;
             align-items: center;
@@ -472,8 +617,6 @@ def inject_global_styles() -> None:
             min-height: 2.8rem;
             margin-bottom: 10px;
           }}
-
-          /* Etiquetas íntegras en segmented control */
           div[data-testid="stSegmentedControl"] {{
             width: 100%;
           }}
@@ -491,7 +634,6 @@ def inject_global_styles() -> None:
             font-weight: 600 !important;
             min-height: 2.35rem !important;
           }}
-
           .sdc-motivo-flag {{
             border-left: 3px solid #E01E26;
             background: #FEF2F2;
@@ -506,13 +648,12 @@ def inject_global_styles() -> None:
             align-items: center;
             gap: 6px;
           }}
-
           .sdc-scale-strip {{
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-left: 4px solid #2DA9E1;
-            border-radius: 10px;
-            padding: 10px 16px;
+            border-radius: 12px;
+            padding: 11px 16px;
             font-size: 0.86rem;
             color: #334155;
             margin-bottom: 1rem;
@@ -521,14 +662,14 @@ def inject_global_styles() -> None:
             align-items: center;
             justify-content: space-between;
             gap: 10px;
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.04);
           }}
-
           .sdc-readonly-banner {{
             background: #FEF2F2;
             border: 1px solid #FECACA;
             border-left: 4px solid #E01E26;
             color: #7F1D1D;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 12px 16px;
             margin-bottom: 1rem;
             display: flex;
@@ -537,26 +678,128 @@ def inject_global_styles() -> None:
             font-size: 0.92rem;
           }}
 
-          /* Sidebar */
-          .sdc-sidebar-brand {{
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px 4px 12px 4px;
-            border-bottom: 1px solid #E2E8F0;
-            margin-bottom: 12px;
+          /* ============================================================
+             3. SISTEMA UNIFICADO DE TABLAS HTML + SPARKBARS + BADGES
+             ============================================================ */
+          .sdc-table-wrap {{
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 12px rgba(11, 34, 57, 0.03);
+            margin-bottom: 0.75rem;
           }}
-          .sdc-sidebar-name {{
-            font-weight: 800;
-            font-size: 0.96rem;
-            color: #0B2239;
-            line-height: 1.2;
+          table.sdc-table {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+            font-variant-numeric: tabular-nums;
           }}
-          .sdc-sidebar-role {{
-            font-size: 0.76rem;
-            color: #2DA9E1;
+          table.sdc-table thead th {{
+            background: #0B2239;
+            color: #FFFFFF;
+            font-size: 0.75rem;
             font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 11px 10px;
+            text-align: left;
+            border-bottom: 2px solid #2DA9E1;
+            white-space: nowrap;
           }}
+          table.sdc-table thead th.center,
+          table.sdc-table tbody td.center {{
+            text-align: center;
+          }}
+          table.sdc-table thead th.num,
+          table.sdc-table tbody td.num {{
+            text-align: right;
+            white-space: nowrap;
+          }}
+          table.sdc-table tbody td {{
+            padding: 10px 10px;
+            border-bottom: 1px solid #E2E8F0;
+            border-left: none;
+            border-right: none;
+            color: #0F172A;
+            vertical-align: middle;
+          }}
+          table.sdc-table tbody tr:last-child td {{
+            border-bottom: none;
+          }}
+          table.sdc-table tbody tr:hover {{
+            background: #F8FAFC;
+          }}
+
+          /* Inline sparkbar y pills de nota */
+          .sdc-score-cell {{
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+          }}
+          .sdc-score-pill {{
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+          }}
+          .sdc-score-exc {{ background: #EBF7FD; color: #0B2239; border: 1px solid #2DA9E1; }}
+          .sdc-score-ok {{ background: #F0F9FF; color: #0369A1; border: 1px solid #BAE6FD; }}
+          .sdc-score-warn {{ background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }}
+          .sdc-score-crit {{ background: #FEF2F2; color: #E01E26; border: 1px solid #FECACA; }}
+
+          .sdc-spark-track {{
+            display: inline-block;
+            width: 64px;
+            height: 6px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            overflow: hidden;
+            vertical-align: middle;
+          }}
+          .sdc-spark-fill {{
+            height: 100%;
+            border-radius: 999px;
+          }}
+
+          .sdc-delta-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+          }}
+          .sdc-delta-pos {{ background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }}
+          .sdc-delta-neg {{ background: #FEF2F2; color: #E01E26; border: 1px solid #FECACA; }}
+          .sdc-delta-neu {{ background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }}
+
+          .sdc-kpi-chip {{
+            display: inline-block;
+            background: #F4F7FA;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 0.78rem;
+            color: #0F172A;
+            line-height: 1.35;
+          }}
+          .sdc-motivo-list {{
+            margin: 0;
+            padding-left: 16px;
+            font-size: 0.79rem;
+            color: #334155;
+          }}
+          .sdc-motivo-list li {{
+            margin-bottom: 3px;
+          }}
+
           .sdc-legend-row {{
             display: flex;
             flex-wrap: wrap;
@@ -564,11 +807,11 @@ def inject_global_styles() -> None:
             align-items: center;
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 9px 14px;
             font-size: 0.82rem;
             color: #334155;
-            margin-top: 0.65rem;
+            margin-top: 0.55rem;
           }}
           .sdc-legend-item {{
             display: inline-flex;
@@ -581,7 +824,7 @@ def inject_global_styles() -> None:
           .sdc-glossary-wrap {{
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 10px 14px;
             margin-top: 0.55rem;
           }}
@@ -618,71 +861,15 @@ def inject_global_styles() -> None:
             font-size: 0.72rem;
           }}
 
-          /* Matriz HTML de participación sin scroll */
-          .sdc-matrix-wrap {{
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-          }}
-          table.sdc-matrix {{
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: auto;
-            font-size: 0.83rem;
-          }}
-          table.sdc-matrix thead th {{
-            background: #0B2239;
-            color: #FFFFFF;
-            font-weight: 700;
-            padding: 10px 8px;
-            text-align: center;
-            border-bottom: 2px solid #2DA9E1;
-            white-space: nowrap;
-          }}
-          table.sdc-matrix thead th:first-child {{
-            text-align: left;
-            padding-left: 14px;
-          }}
-          table.sdc-matrix tbody td {{
-            padding: 8px 6px;
-            text-align: center;
-            border-bottom: 1px solid #E2E8F0;
-            color: #0F172A;
-          }}
-          table.sdc-matrix tbody td:first-child {{
-            text-align: left;
-            padding-left: 14px;
-            font-weight: 700;
-            color: #0B2239;
-            white-space: nowrap;
-          }}
-          table.sdc-matrix tbody tr:nth-child(even) {{
-            background: #F8FAFC;
-          }}
-          table.sdc-matrix tbody tr:hover {{
-            background: #EBF7FD;
-          }}
-          .sdc-prog-pill {{
-            display: inline-block;
-            background: #EBF7FD;
-            color: #0B2239;
-            border: 1px solid #BAE6FD;
-            border-radius: 999px;
-            padding: 2px 9px;
-            font-size: 0.76rem;
-            font-weight: 700;
-          }}
-
-          /* Alerta crítica */
+          /* Alertas críticas elevadas */
           .sdc-alert-card {{
             background: #FFFFFF;
-            border: 1px solid #FECACA;
-            border-left: 4px solid #E01E26;
-            border-radius: 10px;
-            padding: 12px 14px;
-            margin-bottom: 8px;
+            border: 1px solid #E2E8F0;
+            border-top: 3px solid #E01E26;
+            border-radius: 14px;
+            padding: 13px 16px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 12px rgba(11, 34, 57, 0.03);
           }}
           .sdc-alert-title {{
             font-weight: 700;
@@ -693,39 +880,63 @@ def inject_global_styles() -> None:
             gap: 6px;
             flex-wrap: wrap;
           }}
-          .sdc-alert-body {{
-            color: #0F172A;
-            margin-top: 4px;
-            font-size: 0.9rem;
-          }}
-          .sdc-alert-meta {{
-            color: #64748B;
-            font-size: 0.8rem;
-            margin-top: 5px;
-          }}
+          .sdc-alert-body {{ color: #0F172A; margin-top: 5px; font-size: 0.9rem; }}
+          .sdc-alert-meta {{ color: #64748B; font-size: 0.8rem; margin-top: 5px; font-variant-numeric: tabular-nums; }}
 
-          /* Tarjetas de subvista Sección 3 */
+          /* Tarjetas hub Sección 3 */
           .sdc-hub-card {{
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-top: 3px solid #2DA9E1;
-            border-radius: 12px;
-            padding: 18px 18px 12px 18px;
+            border-radius: 14px;
+            padding: 18px 18px 14px 18px;
             min-height: 150px;
             margin-bottom: 8px;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 1px 3px rgba(11, 34, 57, 0.06), 0 4px 12px rgba(11, 34, 57, 0.03);
           }}
-          .sdc-hub-title {{
-            font-size: 1.04rem;
-            font-weight: 800;
-            color: #0B2239;
-            margin-top: 10px;
-            margin-bottom: 4px;
+          .sdc-hub-title {{ font-size: 1.04rem; font-weight: 800; color: #0B2239; margin-top: 10px; margin-bottom: 4px; }}
+          .sdc-hub-desc {{ font-size: 0.85rem; color: #64748B; line-height: 1.45; }}
+
+          /* ============================================================
+             4. MATRIZ TOGGLE DE ASIGNACIÓN (ACOTADA POR KEY)
+             ============================================================ */
+          .st-key-assign_matrix_cells .stButton > button {{
+            height: 34px !important;
+            min-height: 34px !important;
+            padding: 0 4px !important;
+            border-radius: 8px !important;
           }}
-          .sdc-hub-desc {{
-            font-size: 0.85rem;
-            color: #64748B;
-            line-height: 1.45;
+          .st-key-assign_matrix_cells .stButton > button[kind="primary"] {{
+            background-color: #2DA9E1 !important;
+            border: 1px solid #2DA9E1 !important;
+            color: #FFFFFF !important;
+          }}
+          .st-key-assign_matrix_cells .stButton > button[kind="primary"]:hover {{
+            background-color: #1C8EC4 !important;
+          }}
+          .st-key-assign_matrix_cells .stButton > button[kind="secondary"] {{
+            background-color: #F1F5F9 !important;
+            border: 1px solid #E2E8F0 !important;
+            color: #94A3B8 !important;
+          }}
+          .st-key-assign_matrix_cells .stButton > button[kind="secondary"]:hover {{
+            background-color: #E2E8F0 !important;
+            color: #475569 !important;
+          }}
+
+          .st-key-assign_row_actions .stButton > button {{
+            height: 34px !important;
+            min-height: 34px !important;
+            padding: 0 8px !important;
+            font-size: 0.76rem !important;
+            border-radius: 8px !important;
+            background-color: #FFFFFF !important;
+            border: 1px solid #CBD5E1 !important;
+            color: #0B2239 !important;
+          }}
+          .st-key-assign_row_actions .stButton > button:hover {{
+            background-color: #EBF7FD !important;
+            border-color: #2DA9E1 !important;
           }}
 
           @media (max-width: 768px) {{
@@ -739,15 +950,9 @@ def inject_global_styles() -> None:
               align-items: flex-start;
               padding: 14px 16px;
             }}
-            .sdc-banner-title {{
-              font-size: 1.02rem;
-            }}
-            .sdc-q-text {{
-              min-height: auto;
-            }}
-            .sdc-matrix-wrap {{
-              overflow-x: auto;
-            }}
+            .sdc-banner-title {{ font-size: 1.02rem; }}
+            .sdc-q-text {{ min-height: auto; }}
+            .sdc-table-wrap {{ overflow-x: auto; }}
           }}
         </style>
         """,
@@ -792,8 +997,9 @@ def render_kpi_card(
     icon_name: str,
     sublabel: str = "",
     accent: str = "blue",
+    delta_html: str = "",
 ) -> None:
-    """Renderiza una tarjeta KPI estilizada con icono Google Material."""
+    """Renderiza una tarjeta KPI elevada con icono Material y badge delta opcional."""
     accent_cls = (
         "accent-red" if accent == "red" else ("accent-navy" if accent == "navy" else "")
     )
@@ -808,8 +1014,25 @@ def render_kpi_card(
             <div class="sdc-kpi-label">{html.escape(label)}</div>
             <div class="sdc-kpi-icon">{material_icon(icon_name, 19, icon_color)}</div>
           </div>
-          <div class="sdc-kpi-value">{html.escape(value)}</div>
+          <div class="sdc-kpi-value-row">
+            <div class="sdc-kpi-value">{html.escape(value)}</div>
+            {delta_html}
+          </div>
           {sub_html}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_empty_state(icon_name: str, title: str, subtitle: str) -> None:
+    """Renderiza un estado vacío elegante con icono Material de 40px."""
+    st.markdown(
+        f"""
+        <div class="sdc-empty-state">
+          {material_icon(icon_name, 40, "#94A3B8")}
+          <div class="sdc-empty-title">{html.escape(title)}</div>
+          <div class="sdc-empty-sub">{html.escape(subtitle)}</div>
         </div>
         """,
         unsafe_allow_html=True,

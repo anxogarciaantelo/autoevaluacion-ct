@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import Any
 
 import streamlit as st
@@ -10,7 +11,16 @@ import streamlit.components.v1 as components
 
 from data_loader import get_area_status, normalize_areas_asignadas
 from db import DatabaseError, fetch_member_data, save_area_evaluation
-from ui_styles import escudo_img_html, material_icon, render_institutional_banner
+from ui_styles import (
+    escudo_img_html,
+    material_icon,
+    render_empty_state,
+    render_institutional_banner,
+)
+
+
+def _safe_css_key(raw: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "_", raw)
 
 
 def _ensure_member_data(miembro: str, ciclo: str, force: bool = False) -> tuple[dict, dict] | None:
@@ -110,8 +120,9 @@ def render_member_evaluation(
     member_data = _ensure_member_data(miembro, ciclo)
     if member_data is None:
         with st.sidebar:
-            if st.button("Cerrar sesión", icon=":material/logout:", use_container_width=True, key="eval_logout_err"):
-                on_logout()
+            with st.container(key="sidebar_footer"):
+                if st.button("Cerrar sesión", icon=":material/logout:", width="stretch", key="eval_logout_err"):
+                    on_logout()
         return
     respuestas_idx, resumen_idx = member_data
 
@@ -131,17 +142,19 @@ def render_member_evaluation(
     completed_count = sum(1 for s in area_statuses.values() if s == "completada")
     total_count = len(assigned_areas)
 
-    nav_key = f"eval_nav_area_{miembro}"
+    nav_key = f"eval_active_area_{miembro}"
     pending_area = st.session_state.pop("pending_eval_area", None)
     if pending_area and pending_area in assigned_ids:
         st.session_state[nav_key] = pending_area
     elif assigned_ids and st.session_state.get(nav_key) not in assigned_ids:
         st.session_state[nav_key] = assigned_ids[0]
 
-    prefix_label = {
-        "completada": "[Completada]",
-        "borrador": "[Borrador]",
-        "pendiente": "[Pendiente]",
+    selected_area_id = st.session_state.get(nav_key) if assigned_ids else None
+
+    status_material_icon = {
+        "completada": ":material/check_circle:",
+        "borrador": ":material/edit_note:",
+        "pendiente": ":material/radio_button_unchecked:",
     }
 
     with st.sidebar:
@@ -159,46 +172,58 @@ def render_member_evaluation(
         )
 
         st.markdown(
-            f"<div style='font-size:0.8rem;color:#64748B;margin-bottom:8px;display:flex;align-items:center;gap:6px;'>"
-            f"{material_icon('event_repeat', 16, '#2DA9E1')} "
-            f"<span><strong>Ciclo:</strong> {html.escape(ciclo)}</span></div>",
+            f"<div style='font-size:0.78rem;color:#94A3B8;margin-bottom:8px;display:flex;align-items:center;gap:6px;'>"
+            f"{material_icon('event_repeat', 15, '#2DA9E1')} "
+            f"<span><strong style='color:#FFFFFF;'>Ciclo:</strong> {html.escape(ciclo)}</span></div>",
             unsafe_allow_html=True,
         )
 
         if total_count > 0:
-            st.markdown(f"**Progreso:** {completed_count} de {total_count} áreas completadas")
+            st.markdown(
+                f"<div style='font-size:0.82rem;color:#E2E8F0;font-weight:600;margin-bottom:4px;'>"
+                f"Progreso: <strong style='color:#FFFFFF;'>{completed_count} de {total_count}</strong> áreas completadas</div>",
+                unsafe_allow_html=True,
+            )
             st.progress(completed_count / total_count)
+
+            st.markdown(
+                "<div style='font-size:0.72rem;color:#94A3B8;font-weight:700;text-transform:uppercase;"
+                "letter-spacing:0.05em;margin:10px 0 4px 2px;'>Tus áreas asignadas</div>",
+                unsafe_allow_html=True,
+            )
+
+            with st.container(key="sidebar_nav"):
+                for aid in assigned_ids:
+                    area_obj = cuestionario["areas_by_id"][aid]
+                    is_active = aid == selected_area_id
+                    btn_label = f"{aid} · {area_obj['nombre']}"
+                    if st.button(
+                        btn_label,
+                        icon=status_material_icon[area_statuses[aid]],
+                        type="primary" if is_active else "secondary",
+                        width="stretch",
+                        key=f"eval_side_btn_{aid}",
+                    ):
+                        if not is_active:
+                            st.session_state[nav_key] = aid
+                            st.session_state["eval_scroll_top"] = True
+                            st.rerun()
+
             st.markdown(
                 f"""
-                <div style="font-size:0.76rem;color:#64748B;margin:6px 0 10px 0;display:flex;flex-direction:column;gap:4px;">
-                  <span style="display:flex;align-items:center;gap:6px;">
-                    {material_icon("check_circle", 15, "#059669")} Completada
-                  </span>
-                  <span style="display:flex;align-items:center;gap:6px;">
-                    {material_icon("pending", 15, "#D97706")} Borrador guardado
-                  </span>
-                  <span style="display:flex;align-items:center;gap:6px;">
-                    {material_icon("radio_button_unchecked", 15, "#94A3B8")} Pendiente
-                  </span>
+                <div class="sdc-sidebar-legend">
+                  <span>{material_icon("check_circle", 14, "#34D399")} Completada</span>
+                  <span>{material_icon("edit_note", 14, "#FBBF24")} Borrador</span>
+                  <span>{material_icon("radio_button_unchecked", 14, "#94A3B8")} Pendiente</span>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-            selected_area_id = st.radio(
-                "Tus áreas asignadas",
-                options=assigned_ids,
-                format_func=lambda aid: (
-                    f"{aid} · {cuestionario['areas_by_id'][aid]['nombre']} {prefix_label[area_statuses[aid]]}"
-                ),
-                key=nav_key,
-            )
-        else:
-            selected_area_id = None
-
         st.divider()
-        if st.button("Cerrar sesión", icon=":material/logout:", use_container_width=True, key="eval_logout_btn"):
-            on_logout()
+        with st.container(key="sidebar_footer"):
+            if st.button("Cerrar sesión", icon=":material/logout:", width="stretch", key="eval_logout_btn"):
+                on_logout()
 
     _scroll_to_top_if_needed()
 
@@ -208,7 +233,11 @@ def render_member_evaluation(
             subtitle=f"{titulo_eval} · {miembro}",
             ciclo=ciclo,
         )
-        st.info("No tienes áreas asignadas en este periodo.")
+        render_empty_state(
+            "assignment_late",
+            "Sin áreas asignadas",
+            "Actualmente no tienes áreas asignadas para evaluar en este periodo.",
+        )
         return
 
     cur_status = area_statuses[selected_area_id]
@@ -219,7 +248,7 @@ def render_member_evaluation(
         ),
         "borrador": (
             f'<span class="sdc-pill sdc-pill-amber">'
-            f'{material_icon("pending", 16, "#D97706")} Borrador</span>'
+            f'{material_icon("edit_note", 16, "#D97706")} Borrador</span>'
         ),
         "pendiente": (
             f'<span class="sdc-pill sdc-pill-slate">'
@@ -247,7 +276,7 @@ def render_member_evaluation(
               {material_icon("lock_clock", 22, "#E01E26")}
               <div>
                 <strong>Plazo de evaluación cerrado.</strong>
-                Puedes revisar tus respuestas enviadas en modo de solo lectura.
+                Puedes consultar tus respuestas guardadas en modo de solo lectura.
               </div>
             </div>
             """,
@@ -282,25 +311,49 @@ def render_member_evaluation(
     )
 
     if not area["items"]:
-        st.info("Esta área aún no tiene afirmaciones configuradas.")
+        render_empty_state(
+            "quiz",
+            "Área sin afirmaciones",
+            "Esta área todavía no tiene preguntas configuradas en el cuestionario.",
+        )
         return
 
+    items_list = area["items"]
     escala: dict[int, str] = cuestionario["escala"]
     scale_options = [1, 2, 3, 4]
 
+    # Feedback visual inmediato en el borde izquierdo de cada tarjeta según nota
+    nota_border_colors = {
+        None: "#CBD5E1",
+        1: "#E01E26",
+        2: "#F59E0B",
+        3: "#2DA9E1",
+        4: "#0B2239",
+    }
+    card_css_rules = []
+    for item in items_list:
+        iid = item["id"]
+        safe_iid = _safe_css_key(iid)
+        cur_val = st.session_state.get(f"nota_{miembro}_{ciclo}_{selected_area_id}_{iid}")
+        border_col = nota_border_colors.get(cur_val if cur_val in (1, 2, 3, 4) else None, "#CBD5E1")
+        card_css_rules.append(
+            f".st-key-card_{safe_iid} {{ border-left: 4px solid {border_col} !important; }}"
+        )
+    st.markdown(f"<style>{''.join(card_css_rules)}</style>", unsafe_allow_html=True)
+
     # Grid de 2 columnas en escritorio (apilado automático en móvil)
-    items_list = area["items"]
     for row_start in range(0, len(items_list), 2):
         row_items = items_list[row_start : row_start + 2]
         cols = st.columns(2, gap="medium")
         for col_idx, item in enumerate(row_items):
             q_num = row_start + col_idx + 1
             item_id = item["id"]
+            safe_iid = _safe_css_key(item_id)
             nota_key = f"nota_{miembro}_{ciclo}_{selected_area_id}_{item_id}"
             motivo_key = f"motivo_{miembro}_{ciclo}_{selected_area_id}_{item_id}"
 
             with cols[col_idx]:
-                with st.container(border=True):
+                with st.container(border=True, key=f"card_{safe_iid}"):
                     st.markdown(
                         f"<div class='sdc-q-num'>{q_num:02d} · {html.escape(item_id)}</div>"
                         f"<div class='sdc-q-text'>{html.escape(item['texto'])}</div>",
@@ -399,7 +452,6 @@ def render_member_evaluation(
 
         return rows_to_save, cleared_ids, deb_val, fort_val, missing
 
-    # Barra de acciones limpia al pie
     if evaluacion_abierta:
         c_prev, c_draft, c_done, c_next = st.columns([0.9, 1.05, 1.35, 1.25], gap="small")
         with c_prev:
@@ -407,20 +459,20 @@ def render_member_evaluation(
                 "Área anterior",
                 icon=":material/arrow_back:",
                 disabled=not has_prev,
-                use_container_width=True,
+                width="stretch",
             )
         with c_draft:
             save_draft = st.button(
                 "Guardar borrador",
                 icon=":material/save:",
-                use_container_width=True,
+                width="stretch",
             )
         with c_done:
             save_complete = st.button(
                 "Guardar y completar área",
                 icon=":material/check_circle:",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
             )
         with c_next:
             next_btn_label = "Siguiente área" if cur_status == "completada" else "Guardar y siguiente área"
@@ -428,7 +480,7 @@ def render_member_evaluation(
                 next_btn_label,
                 icon=":material/arrow_forward:",
                 disabled=not has_next,
-                use_container_width=True,
+                width="stretch",
             )
 
         if go_prev and prev_area_id:
@@ -458,7 +510,6 @@ def render_member_evaluation(
             st.rerun()
 
         if save_complete or save_and_next:
-            # Si ya está completada y pulsa "Siguiente área", avanzar directo salvo que falte algo
             if save_and_next and cur_status == "completada" and next_area_id:
                 rows_s, cleared, deb_v, fort_v, missing = _collect_payload(require_complete=True)
                 if not missing:
@@ -519,13 +570,13 @@ def render_member_evaluation(
     else:
         c_prev, _, c_next = st.columns([1, 2, 1])
         with c_prev:
-            if st.button("Área anterior", icon=":material/arrow_back:", disabled=not has_prev, use_container_width=True):
+            if st.button("Área anterior", icon=":material/arrow_back:", disabled=not has_prev, width="stretch"):
                 if prev_area_id:
                     st.session_state["pending_eval_area"] = prev_area_id
                     st.session_state["eval_scroll_top"] = True
                     st.rerun()
         with c_next:
-            if st.button("Siguiente área", icon=":material/arrow_forward:", disabled=not has_next, use_container_width=True):
+            if st.button("Siguiente área", icon=":material/arrow_forward:", disabled=not has_next, width="stretch"):
                 if next_area_id:
                     st.session_state["pending_eval_area"] = next_area_id
                     st.session_state["eval_scroll_top"] = True

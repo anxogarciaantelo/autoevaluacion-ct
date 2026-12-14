@@ -698,6 +698,30 @@ def delete_item(item_id: str, area_id: str) -> None:
         _raise_db_error("No se pudo eliminar la pregunta.", exc)
 
 
+def reorder_areas(ordered_area_ids: list[str]) -> None:
+    """Persiste el nuevo orden secuencial (1..N) de las áreas."""
+    if not ordered_area_ids:
+        return
+    client = get_supabase_client()
+    try:
+        for idx, aid in enumerate(ordered_area_ids, start=1):
+            client.table("eval_areas").update({"orden": idx}).eq("id", aid).execute()
+    except Exception as exc:
+        _raise_db_error("No se pudo actualizar el orden de las áreas.", exc)
+
+
+def reorder_items(ordered_item_ids: list[str]) -> None:
+    """Persiste el nuevo orden secuencial (1..N) de las preguntas de un área."""
+    if not ordered_item_ids:
+        return
+    client = get_supabase_client()
+    try:
+        for idx, iid in enumerate(ordered_item_ids, start=1):
+            client.table("eval_items").update({"orden": idx}).eq("id", iid).execute()
+    except Exception as exc:
+        _raise_db_error("No se pudo actualizar el orden de las preguntas.", exc)
+
+
 # --- Plan de Acción (filtrado por ciclo) ---
 
 def create_action_item(

@@ -123,7 +123,7 @@ def _render_login() -> None:
                     "Acceder",
                     icon=":material/login:",
                     type="primary",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             if submitted:
