@@ -1,0 +1,152 @@
+{
+  "escala": {
+    "1": "Deficiente",
+    "2": "Mejorable",
+    "3": "Correcto",
+    "4": "Excelente"
+  },
+  "areas": [
+    {
+      "id": "AT",
+      "nombre": "Área Transversal",
+      "items": [
+        {"id": "AT_01", "texto": "El CT conoce sus roles y funciones en entrenamiento y partido.", "kpi_label": null},
+        {"id": "AT_02", "texto": "El CT ejecuta sus roles de forma eficaz y en plazo.", "kpi_label": null},
+        {"id": "AT_03", "texto": "El CT mantiene un discurso coherente y sin contradicciones ante la plantilla.", "kpi_label": null},
+        {"id": "AT_04", "texto": "La comunicación interna entre los miembros del CT es fluida y eficaz.", "kpi_label": null},
+        {"id": "AT_05", "texto": "La comunicación y el feedback hacia los jugadores son claros y oportunos.", "kpi_label": null},
+        {"id": "AT_06", "texto": "La relación entre el CT y jugadores es adecuada.", "kpi_label": "Número de conflictos detectados + Motivo."},
+        {"id": "AT_07", "texto": "La relación entre el CT es adecuada.", "kpi_label": null},
+        {"id": "AT_08", "texto": "La relación entre el CT y la directiva es adecuada.", "kpi_label": null},
+        {"id": "AT_09", "texto": "La toma de decisión entre el CT en entrenamiento es ágil y acertada.", "kpi_label": null},
+        {"id": "AT_10", "texto": "La toma de decisión entre el CT en partido es ágil y acertada.", "kpi_label": null},
+        {"id": "AT_11", "texto": "Las instalaciones cumplen las necesidades del entrenamiento y del partido.", "kpi_label": null}
+      ]
+    },
+    {
+      "id": "AC",
+      "nombre": "Área Condicional",
+      "items": [
+        {"id": "AC_01", "texto": "Las sesiones de gimnasio se organizan con frecuencia, objetivos y contenidos planificados.", "kpi_label": "Número de microciclos planificados con frecuencia, objetivos y contenidos."},
+        {"id": "AC_02", "texto": "Los jugadores cumplen los objetivos de composición corporal.", "kpi_label": "% de jugadores que cumplen los objetivos."},
+        {"id": "AC_03", "texto": "La carga semanal colectiva se programa y ajusta según las demandas reales de partido.", "kpi_label": "% de semanas en la que se cumplen los objetivos de carga semanal."},
+        {"id": "AC_04", "texto": "La carga semanal individual se programa y ajusta según las demandas reales de partido.", "kpi_label": "% de semanas en la que se cumplen los objetivos de carga semanal."},
+        {"id": "AC_05", "texto": "Los datos de carga interna y externa se filtran, seleccionan y utilizan para la toma de decisiones.", "kpi_label": "% de datos de carga interna y externa recogido."},
+        {"id": "AC_06", "texto": "Las valoraciones condicionales se planifican y completan en plazo.", "kpi_label": "% de valoraciones completadas."},
+        {"id": "AC_07", "texto": "Las valoraciones condicionales se utilizan para orientar el trabajo individual.", "kpi_label": "N.º de jugadores con trabajo preventivo + Valoración completada."},
+        {"id": "AC_08", "texto": "Los jugadores llegan al partido en condiciones óptimas.", "kpi_label": "Readiness medio de la plantilla convocada en partido."},
+        {"id": "AC_09", "texto": "Los jugadores soportan las exigencias físicas de la competición durante todo el encuentro.", "kpi_label": "Número de cambios provocados por fatiga + Balance de goles en últimos 15 minutos."},
+        {"id": "AC_10", "texto": "Los jugadores con <60 minutos por partido han compensado las exigencias necesarias.", "kpi_label": "% de densidades / minuto compensadas."},
+        {"id": "AC_11", "texto": "Los calentamientos de partido son adecuados y cumplen su función.", "kpi_label": "Número de lesiones en los primeros 15 minutos de juego (Titulares y suplentes por separado) + Balance de goles en primeros 15 minutos + Balance de goles tras primer cambio."}
+      ]
+    },
+    {
+      "id": "AF",
+      "nombre": "Área de Fisioterapia",
+      "items": [
+        {"id": "AF_01", "texto": "Los tratamientos en camilla pre y post-entreno son adecuados a las necesidades del jugador.", "kpi_label": null},
+        {"id": "AF_02", "texto": "El tiempo disponible y la organización de camilla permiten atender al grupo sin retrasar el campo.", "kpi_label": null},
+        {"id": "AF_03", "texto": "Los jugadores cumplen los horarios establecidos para los tratamientos pre y post-sesión.", "kpi_label": null},
+        {"id": "AF_04", "texto": "Los jugadores tienen disponibilidad suficiente en clínica para ser tratados.", "kpi_label": null},
+        {"id": "AF_05", "texto": "Se establecen y supervisan pautas de descanso y estrategias de recuperación post-esfuerzo.", "kpi_label": null},
+        {"id": "AF_06", "texto": "Se monitoriza de forma continua la evolución de posibles molestias y fatigas.", "kpi_label": null},
+        {"id": "AF_07", "texto": "Las molestias relevantes y lesiones se comunican de inmediato y con precisión al CT.", "kpi_label": null},
+        {"id": "AF_08", "texto": "Las valoraciones clínicas/funcionales se tienen en cuenta a la hora de tratar a cada jugador.", "kpi_label": null}
+      ]
+    },
+    {
+      "id": "AR",
+      "nombre": "Área de Readaptación",
+      "items": [
+        {"id": "AR_01", "texto": "Se cumplen los plazos previstos y la recuperación real.", "kpi_label": "Desviación en días entre estimación inicial del informe y fecha real de alta."},
+        {"id": "AR_02", "texto": "Se controlan los picos de carga durante todo el retorno y la reincorporación al grupo.", "kpi_label": null},
+        {"id": "AR_03", "texto": "El paso entre fases se rige por criterios objetivos previamente definidos.", "kpi_label": null},
+        {"id": "AR_04", "texto": "Se establecen contenidos específicos de gimnasio y campo para cada fase de la readaptación.", "kpi_label": null},
+        {"id": "AR_05", "texto": "Se informa claramente al jugador de los objetivos, contenidos y plazos de cada fase.", "kpi_label": null},
+        {"id": "AR_06", "texto": "Las altas competitivas (RTP) se conceden cumpliendo los criterios objetivos.", "kpi_label": null},
+        {"id": "AR_07", "texto": "Los jugadores vuelven al entrenamiento en condiciones óptimas.", "kpi_label": "% de recidivas."}
+      ]
+    },
+    {
+      "id": "AL",
+      "nombre": "Área de Lesionados",
+      "items": [
+        {"id": "AL_01", "texto": "La incidencia lesional y la carga lesional (burden) se mantienen en niveles bajos.", "kpi_label": "Datos de incidencia lesional y burden."},
+        {"id": "AL_02", "texto": "La incidencia lesional y la carga lesional (burden) de lesiones musculares no traumáticas se mantienen en niveles bajos.", "kpi_label": "Datos de incidencia lesional y burden (musculares no traumáticas)."},
+        {"id": "AL_03", "texto": "El tiempo de respuesta desde la molestia/lesión hasta la valoración o derivación médica es rápido.", "kpi_label": null},
+        {"id": "AL_04", "texto": "Los diagnósticos han sido precisos y en tiempo.", "kpi_label": null},
+        {"id": "AL_05", "texto": "Se mantiene un historial clínico-lesional actualizado y accesible tras cada intervención.", "kpi_label": null},
+        {"id": "AL_06", "texto": "Cada lesión se coordina mediante informe escrito inicial y seguimiento semanal interdisciplinar.", "kpi_label": null},
+        {"id": "AL_07", "texto": "El jugador lesionado recibe información clara y acompañamiento para mantenerse integrado al grupo.", "kpi_label": null}
+      ]
+    },
+    {
+      "id": "ASA",
+      "nombre": "Área de Scouting y Análisis",
+      "items": [
+        {"id": "ASA_01", "texto": "El análisis colectivo propio y del rival se entrega dentro de los plazos establecidos.", "kpi_label": "N.º de informes no entregados en fecha."},
+        {"id": "ASA_02", "texto": "El análisis individual propio y del rival se entrega dentro de los plazos establecidos.", "kpi_label": "N.º de informes individuales no entregados en fecha."},
+        {"id": "ASA_03", "texto": "Se muestran a los jugadores vídeos de análisis individual.", "kpi_label": "% de jugadores que recibieron vídeo individual."},
+        {"id": "ASA_04", "texto": "Los informes del rival identifican con claridad las claves del modelo de juego, fortalezas y debilidades.", "kpi_label": "N.º de partidos en los que no se acertó."},
+        {"id": "ASA_05", "texto": "Tenemos identificados con métricas objetivas los principales focos de vulnerabilidad y fortalezas del equipo en la 1.ª vuelta.", "kpi_label": null},
+        {"id": "ASA_06", "texto": "El análisis se utiliza directamente para diseñar las tareas semanales y el plan de partido.", "kpi_label": null},
+        {"id": "ASA_07", "texto": "Las sesiones de vídeo son breves, claras y visualmente comprensibles para el jugador.", "kpi_label": null},
+        {"id": "ASA_08", "texto": "Se recogen, filtran y gestionan datos propios y rivales con utilidad práctica.", "kpi_label": null}
+      ]
+    },
+    {
+      "id": "AP",
+      "nombre": "Área de Porteros",
+      "items": [
+        {"id": "AP_01", "texto": "Las sesiones de porteros tienen objetivos, tareas, tiempos y organización específicos bien definidos.", "kpi_label": null},
+        {"id": "AP_02", "texto": "Se ha equilibrado correctamente el trabajo específico aislado con la participación en situaciones reales de juego con la línea defensiva.", "kpi_label": null},
+        {"id": "AP_03", "texto": "La portería ha respondido adecuadamente en la toma de decisiones con balón (juego corto vs. juego directo) según la presión rival en la 1.ª vuelta.", "kpi_label": null},
+        {"id": "AP_04", "texto": "Existe equilibrio y alineación entre trabajo específico aislado e integración en tareas colectivas.", "kpi_label": null},
+        {"id": "AP_05", "texto": "Se realiza análisis de vídeo propio y preparación documentada del rival (lanzadores, penaltis, ataques).", "kpi_label": null},
+        {"id": "AP_06", "texto": "Las rutinas de competición y el rol del portero en ABP están definidos y coordinados con el staff.", "kpi_label": null},
+        {"id": "AP_07", "texto": "El rendimiento competitivo del portero es eficaz en acciones clave.", "kpi_label": null}
+      ]
+    },
+    {
+      "id": "AABP",
+      "nombre": "Área de ABP",
+      "items": [
+        {"id": "AABP_01", "texto": "El ABP ofensivo tiene éxito.", "kpi_label": "N.º de remates en ABP ofensivo + Goles en ABP ofensivo."},
+        {"id": "AABP_02", "texto": "El ABP defensivo tiene éxito.", "kpi_label": "N.º de remates en ABP defensivo + Goles en ABP defensivo."},
+        {"id": "AABP_03", "texto": "Las acciones de ABP ofensivo son adecuadas.", "kpi_label": null},
+        {"id": "AABP_04", "texto": "Las acciones de ABP defensivo son adecuadas.", "kpi_label": null},
+        {"id": "AABP_05", "texto": "Los jugadores ejecutan los roles asignados en ABP ofensivo.", "kpi_label": null},
+        {"id": "AABP_06", "texto": "Los jugadores ejecutan los roles asignados en ABP defensivo.", "kpi_label": null},
+        {"id": "AABP_07", "texto": "Los jugadores suplentes ejecutan los roles asignados en ABP ofensivo.", "kpi_label": null},
+        {"id": "AABP_08", "texto": "Los jugadores suplentes ejecutan los roles asignados en ABP defensivo.", "kpi_label": null},
+        {"id": "AABP_09", "texto": "Se dedica tiempo suficiente en el microciclo al entrenamiento del ABP.", "kpi_label": null},
+        {"id": "AABP_10", "texto": "Las tareas de entrenamiento de ABP son adecuadas para lograr eficazmente los objetivos en partido.", "kpi_label": null}
+      ]
+    },
+    {
+      "id": "AMC",
+      "nombre": "Área de Metodología y Coordinación",
+      "items": [
+        {"id": "AMC_01", "texto": "La dinámica semanal, los objetivos y las tareas son coherentes con el plan de partido.", "kpi_label": null},
+        {"id": "AMC_02", "texto": "Se aprovecha al máximo el tiempo neto de práctica evitando tiempos muertos en explicaciones, hidratación o montaje de material.", "kpi_label": null},
+        {"id": "AMC_03", "texto": "Las sesiones cumplen los tiempos previstos con fluidez y organización de material/espacios.", "kpi_label": null},
+        {"id": "AMC_04", "texto": "La planificación semanal y logística se comunica con antelación suficiente al CT y plantilla.", "kpi_label": null},
+        {"id": "AMC_05", "texto": "El equipo refleja en cada jornada los principios y subprincipios trabajados durante la semana.", "kpi_label": null},
+        {"id": "AMC_06", "texto": "La gestión de minutos y la comunicación con suplentes/no convocados es justa y transparente.", "kpi_label": null},
+        {"id": "AMC_07", "texto": "El rendimiento del equipo se mantiene alineado con los objetivos clasificatorios fijados.", "kpi_label": "Objetivo vs Situación actual."}
+      ]
+    },
+    {
+      "id": "APS",
+      "nombre": "Área de Psicología",
+      "items": [
+        {"id": "APS_01", "texto": "El equipo gestiona adecuadamente sus emociones en entreno, partido (ej. arbitraje) y ante conflictos.", "kpi_label": "N.º de tarjetas por acciones ajenas al juego + Motivo."},
+        {"id": "APS_02", "texto": "Se trabaja activamente la cohesión grupal y el liderazgo de los capitanes.", "kpi_label": null},
+        {"id": "APS_03", "texto": "Se mantiene un clima de vestuario sano y comprometido.", "kpi_label": null},
+        {"id": "APS_04", "texto": "Se detecta y orienta adecuadamente la influencia del entorno del jugador (familia, representantes).", "kpi_label": null},
+        {"id": "APS_05", "texto": "Se realiza seguimiento individual a perfiles vulnerables o casos priorizados (casos detectados, lesionados, pocos minutos, jóvenes).", "kpi_label": null},
+        {"id": "APS_06", "texto": "El CT aplica de forma consistente las pautas de comunicación y feedback acordadas.", "kpi_label": null}
+      ]
+    }
+  ]
+}
